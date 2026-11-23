@@ -177,7 +177,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
     >
       {/* Top Page Title & Month Navigator */}
       <View style={styles.topRow}>
-        <View>
+        <View style={styles.topTitleWrap}>
           <Text style={[styles.pageTitle, { color: colors.text }]}>
             📊 Genel Özet Ekranı
           </Text>
@@ -899,6 +899,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 14,
+  },
+  topTitleWrap: {
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   pageTitle: {
     fontSize: 24,
