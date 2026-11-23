@@ -10,8 +10,9 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { APP_VERSION } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
-import { getThemeColors } from '../theme/colors';
+import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import { ActiveScreen } from '../types/finance';
 
 const appAvatarSource = require('../../assets/icon.png');
@@ -133,13 +134,14 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
           },
         ]}
       >
-        {/* Desktop Sidebar */}
+        {/* Desktop / Tablet iOS 27 Floating Glass Sidebar */}
         <View
           style={[
             styles.sidebar,
+            getLiquidGlassStyle(themeMode, true),
             {
-              backgroundColor: colors.surface,
-              borderRightColor: colors.border,
+              backgroundColor: colors.glassBg,
+              borderColor: colors.glassBorder,
             },
           ]}
         >
@@ -147,7 +149,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             <Image source={appAvatarSource} style={styles.brandAvatar} />
             <View>
               <Text style={[styles.brandTitle, { color: colors.text }]}>Finansal Tablo</Text>
-              <Text style={[styles.brandSub, { color: colors.textMuted }]}>✨ Kişisel Finans SuperApp&apos;i</Text>
+              <Text style={[styles.brandSub, { color: colors.textMuted }]}>
+                ✨ iOS 27 • {APP_VERSION}
+              </Text>
             </View>
           </View>
 
@@ -172,11 +176,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                     styles.sidebarItem,
                     {
                       backgroundColor: active
-                        ? colors.primarySoft
+                        ? colors.glassPillActive
                         : pressed
                           ? colors.surfaceElevated
                           : 'transparent',
-                      borderColor: active ? colors.primary : 'transparent',
+                      borderColor: active ? colors.glassBorder : 'transparent',
                     },
                   ]}
                 >
@@ -264,18 +268,19 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     );
   }
 
-  // Mobile Layout
+  // Mobile Layout (iOS 27 Liquid Glass)
   return (
     <View style={[styles.rootMobile, { backgroundColor: colors.bg }]}>
       <View
         style={[
           styles.mobileHeader,
+          getLiquidGlassStyle(themeMode),
           {
             paddingTop: topInset + 10,
             paddingLeft: Math.max(14, insets.left),
             paddingRight: Math.max(14, insets.right),
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.border,
+            backgroundColor: colors.glassBg,
+            borderBottomColor: colors.glassBorder,
           },
         ]}
       >
@@ -302,7 +307,10 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
         <View style={styles.mobileHeaderActions}>
           <Pressable
             onPress={onOpenSettingsModal}
-            style={[styles.mobileSyncChip, { backgroundColor: syncMeta.bg }]}
+            style={[
+              styles.mobileSyncChip,
+              { backgroundColor: syncMeta.bg, borderWidth: 1, borderColor: colors.glassBorder },
+            ]}
           >
             <View style={[styles.syncDot, { backgroundColor: syncMeta.dot }]} />
             <Text style={[styles.mobileSyncText, { color: colors.text }]}>
@@ -314,7 +322,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             onPress={toggleTheme}
             style={[
               styles.iconCircleBtn,
-              { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+              { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
             <Text style={styles.iconBtnEmoji}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
@@ -325,7 +333,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               onPress={lockApp}
               style={[
                 styles.iconCircleBtn,
-                { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
               ]}
             >
               <Text style={styles.iconBtnEmoji}>🔒</Text>
@@ -336,124 +344,148 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 
       <View style={styles.mobileContent}>{children}</View>
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile Floating iOS 27 Liquid Glass Pill Dock */}
       <View
         style={[
-          styles.bottomBar,
+          styles.floatingDockWrap,
           {
-            paddingBottom: bottomInset,
-            paddingLeft: Math.max(6, insets.left),
-            paddingRight: Math.max(6, insets.right),
-            backgroundColor: colors.surface,
-            borderTopColor: colors.border,
+            paddingBottom: Math.max(bottomInset - 6, 8),
+            paddingLeft: Math.max(10, insets.left),
+            paddingRight: Math.max(10, insets.right),
           },
         ]}
       >
-        <Pressable
-          onPress={() => setActiveScreen('hub')}
-          style={styles.bottomTab}
-        >
-          <Text style={styles.bottomTabIcon}>🏠</Text>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.bottomTabLabel,
-              { color: activeScreen === 'hub' ? colors.primary : colors.textMuted },
-            ]}
-          >
-            Özet
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setActiveScreen('installments')}
-          style={styles.bottomTab}
-        >
-          <View style={styles.tabIconWrap}>
-            <Text style={styles.bottomTabIcon}>💳</Text>
-            {monthlySummary.unpaidCount > 0 && (
-              <View style={[styles.mobileBadge, { backgroundColor: colors.warning }]}>
-                <Text style={styles.mobileBadgeText}>{monthlySummary.unpaidCount}</Text>
-              </View>
-            )}
-          </View>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.bottomTabLabel,
-              { color: activeScreen === 'installments' ? colors.primary : colors.textMuted },
-            ]}
-          >
-            Taksitler
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setActiveScreen('cards')}
-          style={styles.bottomTab}
-        >
-          <Text style={styles.bottomTabIcon}>🏦</Text>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.bottomTabLabel,
-              { color: activeScreen === 'cards' ? colors.primary : colors.textMuted },
-            ]}
-          >
-            Kartlarım
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setActiveScreen('incomes')}
-          style={styles.bottomTab}
-        >
-          <Text style={styles.bottomTabIcon}>💰</Text>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.bottomTabLabel,
-              { color: activeScreen === 'incomes' ? colors.primary : colors.textMuted },
-            ]}
-          >
-            Gelirler
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setActiveScreen('portfolio')}
-          style={styles.bottomTab}
-        >
-          <View style={styles.tabIconWrap}>
-            <Text style={styles.bottomTabIcon}>📈</Text>
-            {portfolioSummary.holdingsCount > 0 && (
-              <View style={[styles.mobileBadge, { backgroundColor: colors.primary }]}>
-                <Text style={styles.mobileBadgeText}>
-                  {portfolioSummary.holdingsCount}
-                </Text>
-              </View>
-            )}
-          </View>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.bottomTabLabel,
-              { color: activeScreen === 'portfolio' ? colors.primary : colors.textMuted },
-            ]}
-          >
-            Portföy
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={onOpenAddModal}
-          style={({ pressed }) => [
-            styles.mobileAddBtn,
-            { backgroundColor: colors.primary, opacity: pressed ? 0.88 : 1 },
+        <View
+          style={[
+            styles.bottomBar,
+            getLiquidGlassStyle(themeMode, true),
+            {
+              backgroundColor: colors.glassBg,
+              borderColor: colors.glassBorder,
+            },
           ]}
         >
-          <Text numberOfLines={1} style={styles.mobileAddBtnText}>+ Ekle</Text>
-        </Pressable>
+          <Pressable
+            onPress={() => setActiveScreen('hub')}
+            style={[
+              styles.bottomTab,
+              activeScreen === 'hub' && { backgroundColor: colors.glassPillActive },
+            ]}
+          >
+            <Text style={styles.bottomTabIcon}>🏠</Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.bottomTabLabel,
+                { color: activeScreen === 'hub' ? colors.primary : colors.textMuted },
+              ]}
+            >
+              Özet
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setActiveScreen('installments')}
+            style={[
+              styles.bottomTab,
+              activeScreen === 'installments' && { backgroundColor: colors.glassPillActive },
+            ]}
+          >
+            <View style={styles.tabIconWrap}>
+              <Text style={styles.bottomTabIcon}>💳</Text>
+              {monthlySummary.unpaidCount > 0 && (
+                <View style={[styles.mobileBadge, { backgroundColor: colors.warning }]}>
+                  <Text style={styles.mobileBadgeText}>{monthlySummary.unpaidCount}</Text>
+                </View>
+              )}
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.bottomTabLabel,
+                { color: activeScreen === 'installments' ? colors.primary : colors.textMuted },
+              ]}
+            >
+              Taksitler
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setActiveScreen('cards')}
+            style={[
+              styles.bottomTab,
+              activeScreen === 'cards' && { backgroundColor: colors.glassPillActive },
+            ]}
+          >
+            <Text style={styles.bottomTabIcon}>🏦</Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.bottomTabLabel,
+                { color: activeScreen === 'cards' ? colors.primary : colors.textMuted },
+              ]}
+            >
+              Kartlarım
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setActiveScreen('incomes')}
+            style={[
+              styles.bottomTab,
+              activeScreen === 'incomes' && { backgroundColor: colors.glassPillActive },
+            ]}
+          >
+            <Text style={styles.bottomTabIcon}>💰</Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.bottomTabLabel,
+                { color: activeScreen === 'incomes' ? colors.primary : colors.textMuted },
+              ]}
+            >
+              Gelirler
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setActiveScreen('portfolio')}
+            style={[
+              styles.bottomTab,
+              activeScreen === 'portfolio' && { backgroundColor: colors.glassPillActive },
+            ]}
+          >
+            <View style={styles.tabIconWrap}>
+              <Text style={styles.bottomTabIcon}>📈</Text>
+              {portfolioSummary.holdingsCount > 0 && (
+                <View style={[styles.mobileBadge, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.mobileBadgeText}>
+                    {portfolioSummary.holdingsCount}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.bottomTabLabel,
+                { color: activeScreen === 'portfolio' ? colors.primary : colors.textMuted },
+              ]}
+            >
+              Portföy
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenAddModal}
+            style={({ pressed }) => [
+              styles.mobileAddBtn,
+              { backgroundColor: colors.primary, opacity: pressed ? 0.88 : 1 },
+            ]}
+          >
+            <Text numberOfLines={1} style={styles.mobileAddBtnText}>+ Ekle</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -466,25 +498,28 @@ const styles = StyleSheet.create({
   },
   sidebar: {
     width: 268,
-    borderRightWidth: 1,
-    padding: 20,
+    margin: 12,
+    marginRight: 0,
+    borderWidth: 1,
+    borderRadius: 26,
+    padding: 18,
     justifyContent: 'space-between',
   },
   brandBlock: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginBottom: 20,
+    marginBottom: 18,
   },
   brandAvatar: {
     width: 44,
     height: 44,
-    borderRadius: 11,
+    borderRadius: 13,
   },
   mobileAvatar: {
     width: 34,
     height: 34,
-    borderRadius: 9,
+    borderRadius: 10,
   },
   brandTitle: {
     fontSize: 16,
@@ -496,11 +531,11 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   primaryCta: {
-    borderRadius: 12,
+    borderRadius: 999,
     paddingVertical: 13,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     alignItems: 'center',
-    marginBottom: 22,
+    marginBottom: 20,
   },
   primaryCtaText: {
     color: '#FFFFFF',
@@ -509,15 +544,15 @@ const styles = StyleSheet.create({
   },
   navList: {
     flex: 1,
-    gap: 8,
+    gap: 6,
   },
   sidebarItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: 12,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
   },
   sidebarItemDisabled: {
@@ -552,8 +587,8 @@ const styles = StyleSheet.create({
   syncPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderRadius: 999,
+    paddingHorizontal: 13,
     paddingVertical: 10,
     gap: 8,
   },
@@ -577,7 +612,7 @@ const styles = StyleSheet.create({
   smallBtn: {
     flex: 1,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 999,
     paddingVertical: 9,
     alignItems: 'center',
   },
@@ -632,7 +667,7 @@ const styles = StyleSheet.create({
   iconCircleBtn: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -643,21 +678,25 @@ const styles = StyleSheet.create({
   mobileContent: {
     flex: 1,
   },
+  floatingDockWrap: {
+    paddingTop: 6,
+  },
   bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 8,
-    paddingBottom: 10,
-    paddingHorizontal: 6,
-    borderTopWidth: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 7,
+    borderRadius: 30,
+    borderWidth: 1,
   },
   bottomTab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 2,
-    paddingVertical: 4,
+    paddingVertical: 6,
+    borderRadius: 20,
   },
   tabIconWrap: {
     position: 'relative',
@@ -687,9 +726,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   mobileAddBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 999,
     marginLeft: 4,
   },
   mobileAddBtnText: {

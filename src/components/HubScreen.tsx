@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
-import { getAccountKindPalette, getThemeColors } from '../theme/colors';
+import { getAccountKindPalette, getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import {
   inferBankKeyFromName,
   inferCardNetworkFromNameOrNumber,
@@ -198,9 +198,10 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
       <View
         style={[
           styles.heroCard,
+          getLiquidGlassStyle(themeMode, true),
           {
-            backgroundColor: colors.surface,
-            borderColor: colors.borderStrong,
+            backgroundColor: colors.glassBg,
+            borderColor: colors.glassBorder,
           },
         ]}
       >
@@ -375,9 +376,10 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
           style={[
             styles.panelCard,
             isWide && styles.panelHalf,
+            getLiquidGlassStyle(themeMode),
             {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
+              backgroundColor: colors.glassBg,
+              borderColor: colors.glassBorder,
             },
           ]}
         >
@@ -547,9 +549,10 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
           style={[
             styles.panelCard,
             isWide && styles.panelHalf,
+            getLiquidGlassStyle(themeMode),
             {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
+              backgroundColor: colors.glassBg,
+              borderColor: colors.glassBorder,
             },
           ]}
         >
@@ -712,9 +715,10 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
         <View
           style={[
             styles.panelCard,
+            getLiquidGlassStyle(themeMode),
             {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
+              backgroundColor: colors.glassBg,
+              borderColor: colors.glassBorder,
             },
           ]}
         >
@@ -905,7 +909,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   heroCard: {
-    borderRadius: 20,
+    borderRadius: 26,
     borderWidth: 1,
     padding: 20,
     gap: 18,
@@ -973,8 +977,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heroPrimaryBtn: {
-    borderRadius: 12,
-    paddingHorizontal: 16,
+    borderRadius: 999,
+    paddingHorizontal: 18,
     paddingVertical: 12,
   },
   heroPrimaryBtnText: {
@@ -983,9 +987,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   heroSecondaryBtn: {
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingVertical: 12,
   },
   heroSecondaryBtnText: {
@@ -1025,7 +1029,7 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
   },
   panelCard: {
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     padding: 18,
     gap: 16,

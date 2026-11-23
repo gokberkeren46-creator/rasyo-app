@@ -1,5 +1,6 @@
 import React from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { APP_VERSION } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
 import { getThemeColors } from '../theme/colors';
 
@@ -17,7 +18,7 @@ export const AppFooter: React.FC = () => {
   return (
     <View style={[styles.footerWrap, { borderTopColor: colors.border }]}>
       <Text style={[styles.copyrightText, { color: colors.textMuted }]}>
-        © Copyright by GokberkEren
+        © Copyright by GokberkEren • {APP_VERSION}
       </Text>
       <View style={styles.contactRow}>
         <Text style={[styles.contactLabel, { color: colors.textMuted }]}>

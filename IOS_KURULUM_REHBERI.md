@@ -29,7 +29,7 @@ Windows bilgisayarınızda macOS olmadan **Finansal Tablo**'yu iPhone veya iPad'
 GitHub deponda **Settings → Secrets and variables → Actions → New repository secret** altından şu 3 anahtarı ekle *(değerleri bilgisayarındaki `.env` dosyasında hazırdır)*:
 - `EXPO_PUBLIC_SUPABASE_URL` → `https://qwsazkdhpbgginxyfmlk.supabase.co`
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY` → (`.env` içindeki publishable anahtarın)
-- `EXPO_PUBLIC_API_BASE_URL` → `https://superapp-zeta-tawny.vercel.app`
+- `EXPO_PUBLIC_API_BASE_URL` → `https://finansaltablo-byge.vercel.app`
 
 ### 3. Bulut Mac Üzerinde `.ipa` Dosyasını Üret (Ücretsiz)
 1. GitHub deponda üstten **Actions** sekmesine gir.
@@ -51,7 +51,7 @@ GitHub deponda **Settings → Secrets and variables → Actions → New reposito
 ## Yöntem 2: Yedek / Hızlı Yol — iPhone Ana Ekranına Ekle (Süresiz & Offline PWA)
 
 İmza yenilemeyle uğraşmadan hemen kullanmak veya ikinci cihazda yedek tutmak için:
-1. iPhone'da **Safari**'yi aç ve canlı adresine git: `https://superapp-zeta-tawny.vercel.app`
+1. iPhone'da **Safari**'yi aç ve canlı adresine git: `https://finansaltablo-byge.vercel.app`
 2. Alt ortadaki **Paylaş (yukarı ok)** simgesine dokun → **Ana Ekrana Ekle**'yi seç.
 3. Siyah-altın **Finansal Tablo** ikonu ana ekranına eklenir.
    - Çevrimdışı Service Worker (`/sw.js`) uygulamayı telefonda önbelleğe alır; internet yokken de açılıp yerel veri kaydı yapabilirsin (ancak ana kullanım için iOS önbellek temizleme kuralına takılmayan Yöntem 1 `.ipa` önerilir).

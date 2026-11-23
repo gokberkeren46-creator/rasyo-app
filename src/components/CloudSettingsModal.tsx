@@ -10,8 +10,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { APP_VERSION_LABEL } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
-import { getThemeColors } from '../theme/colors';
+import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 
 interface CloudSettingsModalProps {
   visible: boolean;
@@ -304,7 +305,8 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       <View
         style={[
           styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+          getLiquidGlassStyle(themeMode, true),
+          { backgroundColor: colors.surface, borderColor: colors.glassBorder },
         ]}
       >
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
@@ -313,7 +315,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               ☁️ Bulut Hesabı & Ayarlar
             </Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Taksit ({items.length}) • Kart ({cards.length}) • Gelir ({incomes.length}) • Portföy ({portfolioHoldings.length})
+              {APP_VERSION_LABEL} • Taksit ({items.length}) • Kart ({cards.length}) • Gelir ({incomes.length}) • Portföy ({portfolioHoldings.length})
             </Text>
           </View>
           <Pressable
@@ -822,7 +824,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 640,
     maxHeight: '90%',
-    borderRadius: 22,
+    borderRadius: 26,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -849,7 +851,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -865,7 +867,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   section: {
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     padding: 16,
     gap: 10,
@@ -948,8 +950,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   primaryBtn: {
-    borderRadius: 10,
-    paddingHorizontal: 14,
+    borderRadius: 999,
+    paddingHorizontal: 15,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -960,9 +962,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   secondaryBtn: {
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 10,
     alignItems: 'center',
     justifyContent: 'center',
