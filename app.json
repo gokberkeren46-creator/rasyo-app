@@ -2,7 +2,7 @@
   "expo": {
     "name": "Finansal Tablo",
     "slug": "finansal-tablo",
-    "version": "1.2.7",
+    "version": "1.2.8",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,16 +12,16 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.superapp.finans",
-      "buildNumber": "19",
+      "buildNumber": "20",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.superapp.finans",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
-        "backgroundColor": "#111113",
+        "backgroundColor": "#0C0D0E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
