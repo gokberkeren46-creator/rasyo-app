@@ -24,7 +24,7 @@ import {
   inferBankKeyFromName,
 } from '../types/finance';
 import { addMonths, formatCurrency, formatMonthLabel } from '../utils/installmentMath';
-import { BankLogo } from './BankBrandLogos';
+import { BankLogo, resolveCardBranding } from './BankBrandLogos';
 
 interface PaymentFormModalProps {
   visible: boolean;
@@ -840,6 +840,7 @@ const PaymentFormContent: React.FC<{
                 <View style={styles.chipsWrap}>
                   {creditCardOptions.map((c) => {
                     const active = cardName === c;
+                    const branding = resolveCardBranding(c, cards);
                     return (
                       <Pressable
                         key={c}
@@ -856,13 +857,18 @@ const PaymentFormContent: React.FC<{
                           },
                         ]}
                       >
+                        <BankLogo
+                          bankKey={branding.bankKey}
+                          customLogoDomain={branding.customLogoDomain}
+                          size={20}
+                        />
                         <Text
                           style={[
                             styles.selectChipText,
                             { color: active ? '#FFFFFF' : colors.text },
                           ]}
                         >
-                          💳 {c}
+                          {c}
                         </Text>
                       </Pressable>
                     );
@@ -2056,6 +2062,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   selectChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 11,

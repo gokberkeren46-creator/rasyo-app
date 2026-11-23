@@ -35,14 +35,14 @@ export const DARK_COLORS: ThemeColors = {
   mode: 'dark',
   isGlass: true,
   bg: '#09090D',
-  surface: 'rgba(26, 27, 36, 0.78)',
-  surfaceElevated: 'rgba(40, 42, 54, 0.74)',
-  surfaceMuted: 'rgba(18, 19, 26, 0.88)',
+  surface: 'rgba(24, 25, 34, 0.94)',
+  surfaceElevated: 'rgba(34, 36, 48, 0.96)',
+  surfaceMuted: 'rgba(18, 19, 26, 0.96)',
   border: 'rgba(255, 255, 255, 0.11)',
   borderStrong: 'rgba(255, 255, 255, 0.19)',
-  glassBg: 'rgba(22, 23, 32, 0.72)',
-  glassElevated: 'rgba(42, 44, 58, 0.70)',
-  glassBorder: 'rgba(255, 255, 255, 0.16)',
+  glassBg: 'rgba(22, 23, 32, 0.92)',
+  glassElevated: 'rgba(34, 36, 48, 0.95)',
+  glassBorder: 'rgba(255, 255, 255, 0.14)',
   glassPillActive: 'rgba(10, 132, 255, 0.22)',
   text: '#FAFAFA',
   textSecondary: '#D4D4D8',
@@ -65,14 +65,14 @@ export const LIGHT_COLORS: ThemeColors = {
   mode: 'light',
   isGlass: true,
   bg: '#EDF2F7',
-  surface: 'rgba(255, 255, 255, 0.78)',
-  surfaceElevated: 'rgba(255, 255, 255, 0.65)',
-  surfaceMuted: 'rgba(226, 232, 240, 0.72)',
-  border: 'rgba(15, 23, 42, 0.08)',
-  borderStrong: 'rgba(15, 23, 42, 0.16)',
-  glassBg: 'rgba(255, 255, 255, 0.74)',
-  glassElevated: 'rgba(255, 255, 255, 0.88)',
-  glassBorder: 'rgba(255, 255, 255, 0.92)',
+  surface: 'rgba(255, 255, 255, 0.94)',
+  surfaceElevated: 'rgba(255, 255, 255, 0.97)',
+  surfaceMuted: 'rgba(226, 232, 240, 0.92)',
+  border: 'rgba(15, 23, 42, 0.11)',
+  borderStrong: 'rgba(15, 23, 42, 0.20)',
+  glassBg: 'rgba(255, 255, 255, 0.93)',
+  glassElevated: 'rgba(255, 255, 255, 0.97)',
+  glassBorder: 'rgba(15, 23, 42, 0.09)',
   glassPillActive: 'rgba(0, 122, 255, 0.14)',
   text: '#0F172A',
   textSecondary: '#334155',
@@ -103,13 +103,13 @@ export function getLiquidGlassStyle(mode: ThemeMode, elevated = false): ViewStyl
   const isDark = mode === 'dark';
 
   if (Platform.OS === 'web') {
-    const blur = elevated ? 28 : 22;
+    const blur = elevated ? 14 : 10;
     return {
-      backdropFilter: `blur(${blur}px) saturate(185%)`,
-      WebkitBackdropFilter: `blur(${blur}px) saturate(185%)`,
+      backdropFilter: `blur(${blur}px) saturate(135%)`,
+      WebkitBackdropFilter: `blur(${blur}px) saturate(135%)`,
       boxShadow: isDark
-        ? '0 14px 38px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08)'
-        : '0 12px 32px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85)',
+        ? '0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06)'
+        : '0 8px 24px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
     } as unknown as ViewStyle;
   }
 

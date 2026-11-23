@@ -206,6 +206,18 @@ const CardFormContent: React.FC<{
       ? extractCleanDomain(customLogoDomain) || undefined
       : undefined;
 
+    let nextDueNote = isLoan ? dueNoteInput.trim() : '';
+    if (
+      editingCard &&
+      isLoan &&
+      cleanDueDay !== editingCard.dueDay &&
+      nextDueNote &&
+      nextDueNote === (editingCard.dueNote ?? '').trim() &&
+      new RegExp(`\\b${editingCard.dueDay}\\b`).test(nextDueNote)
+    ) {
+      nextDueNote = '';
+    }
+
     setIsSaving(true);
     try {
       if (editingCard) {
@@ -218,7 +230,7 @@ const CardFormContent: React.FC<{
           isLoan,
           statementDay: cleanStatementDay,
           dueDay: cleanDueDay,
-          dueNote: isLoan ? dueNoteInput.trim() || undefined : undefined,
+          dueNote: nextDueNote,
           cardNumber: cleanCardDigits,
           expiryDate: cleanExpiry,
           cvv: cleanCvv,
@@ -236,7 +248,7 @@ const CardFormContent: React.FC<{
           isLoan,
           statementDay: cleanStatementDay,
           dueDay: cleanDueDay,
-          dueNote: isLoan ? dueNoteInput.trim() || undefined : undefined,
+          dueNote: nextDueNote || undefined,
           cardNumber: cleanCardDigits || undefined,
           expiryDate: cleanExpiry || undefined,
           cvv: cleanCvv || undefined,
@@ -1367,8 +1379,17 @@ export const CardsScreen: React.FC = () => {
                     <Text style={[styles.dateText, { color: colors.textSecondary }]}>
                       📅 Ödeme Günü:{' '}
                       <Text style={[styles.bold, { color: kindPalette.accent }]}>
-                        {card.dueNote || `Ayın ${card.dueDay}'i`}
+                        Ayın {card.dueDay}&apos;i
                       </Text>
+                      {card.dueNote &&
+                      card.dueNote.trim().toLowerCase() !== `ayın ${card.dueDay}'i` &&
+                      card.dueNote.trim().toLowerCase() !== `ayın ${card.dueDay}'ı` &&
+                      card.dueNote.trim().toLowerCase() !== `ayın ${card.dueDay}'u` &&
+                      card.dueNote.trim().toLowerCase() !== `ayın ${card.dueDay}'ü` &&
+                      card.dueNote.trim().toLowerCase() !== `ayın ${card.dueDay}'sı` &&
+                      card.dueNote.trim().toLowerCase() !== `ayın ${card.dueDay}'si`
+                        ? ` (${card.dueNote.trim()})`
+                        : ''}
                     </Text>
                   ) : (
                     <>

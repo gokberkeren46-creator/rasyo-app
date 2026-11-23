@@ -1509,14 +1509,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isLoan: nextIsLoan,
         statementDay: nextIsLoan
           ? undefined
-          : input.statementDay !== undefined
+          : 'statementDay' in input
             ? input.statementDay
             : target.statementDay,
         dueDay:
           input.dueDay !== undefined
             ? Math.min(31, Math.max(1, Math.round(input.dueDay) || 15))
             : target.dueDay,
-        dueNote: input.dueNote !== undefined ? input.dueNote.trim() || undefined : target.dueNote,
+        dueNote: !nextIsLoan
+          ? undefined
+          : 'dueNote' in input
+            ? input.dueNote?.trim() || undefined
+            : target.dueNote,
         cardNumber: nextIsLoan
           ? undefined
           : input.cardNumber !== undefined
