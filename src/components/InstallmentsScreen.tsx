@@ -16,7 +16,12 @@ import {
   PaymentItem,
   StatusFilterType,
 } from '../types/finance';
-import { formatCurrency, formatMonthLabel, getItemMonthSnapshot } from '../utils/installmentMath';
+import {
+  formatCurrency,
+  formatMonthLabel,
+  getItemMonthSnapshot,
+  isItemFinishedBeforeMonth,
+} from '../utils/installmentMath';
 import { AppFooter } from './AppFooter';
 import { BankLogo, CardNetworkBadge, resolveCardBranding } from './BankBrandLogos';
 import { MonthNavigator } from './MonthNavigator';
@@ -60,7 +65,13 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const visibleItems = useMemo(() => items.filter((i) => !i.isArchived), [items]);
+  const visibleItems = useMemo(
+    () =>
+      items.filter(
+        (i) => !i.isArchived && !isItemFinishedBeforeMonth(i, selectedMonth)
+      ),
+    [items, selectedMonth]
+  );
 
   const baseSnapshots = useMemo(() => {
     if (cardScope === 'all') {

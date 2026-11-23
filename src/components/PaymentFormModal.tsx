@@ -882,6 +882,10 @@ const PaymentFormContent: React.FC<{
                     ✅ {matchingExistingCard.title} kartının üzerine eklenecek (Kesim:{' '}
                     {matchingExistingCard.statementDay ?? '-'} • Son Ödeme:{' '}
                     {matchingExistingCard.dueDay}. gün)
+                    {typeof matchingExistingCard.statementDay === 'number' &&
+                    matchingExistingCard.dueDay < matchingExistingCard.statementDay
+                      ? ' • Son ödeme bir sonraki aya düştüğü için +1 ay sonraki ödeme takviminde gösterilir.'
+                      : ''}
                   </Text>
                 </View>
               )}
@@ -1617,6 +1621,17 @@ const PaymentFormContent: React.FC<{
                   />
                 </View>
               </View>
+
+              {!effectiveIsLoan &&
+                Number(statementDayInput) >= 1 &&
+                Number(dueDayInput) >= 1 &&
+                Number(dueDayInput) < Number(statementDayInput) && (
+                  <View style={[styles.matchHintBox, { backgroundColor: colors.primarySoft }]}>
+                    <Text style={[styles.matchHintText, { color: colors.primary }]}>
+                      📅 Hesap kesimi ({statementDayInput}. gün) son ödemeden ({dueDayInput}. gün) sonraki güne denk geldiği için kart ödemeleri otomatik olarak +1 ay sonraki ayın son ödeme takviminde gösterilir.
+                    </Text>
+                  </View>
+                )}
             </>
           )}
 

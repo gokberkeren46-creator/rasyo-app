@@ -97,8 +97,25 @@ export function formatCurrency(amount: number): string {
   return decPart ? `${sign}${formattedInt},${decPart} ₺` : `${sign}${formattedInt} ₺`;
 }
 
+export function getCardDueMonthShift(
+  item: Pick<PaymentItem, 'isLoan' | 'statementDay' | 'dueDay'>
+): number {
+  if (
+    !item.isLoan &&
+    typeof item.statementDay === 'number' &&
+    item.statementDay >= 1 &&
+    item.statementDay <= 31 &&
+    item.dueDay < item.statementDay
+  ) {
+    return 1;
+  }
+  return 0;
+}
+
 export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): ItemMonthSnapshot {
-  const isPaidInTargetMonth = item.paidMonths.includes(targetMonth);
+  const shift = getCardDueMonthShift(item);
+  const effectiveMonth = shift > 0 ? addMonths(targetMonth, -shift) : targetMonth;
+  const isPaidInTargetMonth = item.paidMonths.includes(effectiveMonth);
 
   if (item.monthlyAmounts !== undefined) {
     const scheduleMonths = Object.keys(item.monthlyAmounts)
@@ -122,15 +139,16 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
       };
     }
 
-    const amountInTargetMonth = item.monthlyAmounts[targetMonth] ?? 0;
+    const amountInTargetMonth = item.monthlyAmounts[effectiveMonth] ?? 0;
     const isActiveInTargetMonth = amountInTargetMonth > 0;
-    const idx = scheduleMonths.indexOf(targetMonth);
-    const installmentIndex = idx >= 0 ? idx + 1 : 0;
+    const idx = scheduleMonths.indexOf(effectiveMonth);
 
     const paidScheduleMonths = scheduleMonths.filter((m) => item.paidMonths.includes(m));
-    const unpaidScheduleMonths = scheduleMonths.filter((m) => !item.paidMonths.includes(m));
+    const priorPaidMonths = item.paidMonths.filter((m) => !scheduleMonths.includes(m));
+    const totalPaidInstallments = paidScheduleMonths.length + priorPaidMonths.length;
+    const installmentIndex = idx >= 0 ? idx + 1 + priorPaidMonths.length : 0;
 
-    const totalPaidInstallments = paidScheduleMonths.length;
+    const unpaidScheduleMonths = scheduleMonths.filter((m) => !item.paidMonths.includes(m));
     const remainingInstallments = unpaidScheduleMonths.length;
     const remainingDebt = unpaidScheduleMonths.reduce(
       (sum, m) => sum + (item.monthlyAmounts?.[m] ?? 0),
@@ -144,11 +162,17 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
       (sum, m) => sum + (item.monthlyAmounts?.[m] ?? 0),
       0
     );
-    const endMonth = scheduleMonths[scheduleMonths.length - 1];
+    const endMonth = addMonths(scheduleMonths[scheduleMonths.length - 1], shift);
+    const effectiveTotal = Math.max(
+      item.totalInstallments,
+      scheduleMonths.length + priorPaidMonths.length
+    );
     const progressPercent =
-      totalScheduleAmount > 0
-        ? Math.min(100, Math.round((paidScheduleAmount / totalScheduleAmount) * 100))
-        : 0;
+      priorPaidMonths.length > 0
+        ? Math.min(100, Math.round((totalPaidInstallments / Math.max(1, effectiveTotal)) * 100))
+        : totalScheduleAmount > 0
+          ? Math.min(100, Math.round((paidScheduleAmount / totalScheduleAmount) * 100))
+          : 0;
 
     return {
       item,
@@ -166,7 +190,7 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
     };
   }
 
-  const delta = diffMonths(item.startMonth, targetMonth);
+  const delta = diffMonths(item.startMonth, effectiveMonth);
 
   if (item.type === 'installment') {
     const totalCount = Math.max(1, item.totalInstallments);
@@ -175,7 +199,7 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
     const totalPaidInstallments = item.paidMonths.length;
     const remainingInstallments = Math.max(0, totalCount - totalPaidInstallments);
     const remainingDebt = Math.max(0, remainingInstallments * item.monthlyAmount);
-    const endMonth = addMonths(item.startMonth, totalCount - 1);
+    const endMonth = addMonths(addMonths(item.startMonth, totalCount - 1), shift);
     const progressPercent = Math.min(100, Math.round((totalPaidInstallments / totalCount) * 100));
 
     return {
@@ -213,7 +237,7 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
   }
 
   // one_time
-  const isActiveInTargetMonth = item.startMonth === targetMonth;
+  const isActiveInTargetMonth = item.startMonth === effectiveMonth;
   return {
     item,
     targetMonth,
@@ -224,10 +248,19 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
     totalPaidInstallments: isPaidInTargetMonth ? 1 : 0,
     remainingInstallments: isPaidInTargetMonth ? 0 : 1,
     remainingDebt: isPaidInTargetMonth ? 0 : item.monthlyAmount,
-    endMonth: item.startMonth,
+    endMonth: addMonths(item.startMonth, shift),
     progressPercent: isPaidInTargetMonth ? 100 : 0,
     isCompleted: isPaidInTargetMonth,
   };
+}
+
+export function isItemFinishedBeforeMonth(item: PaymentItem, targetMonth: string): boolean {
+  if (item.type === 'recurring') return false;
+  const snap = getItemMonthSnapshot(item, targetMonth);
+  if (snap.isActiveInTargetMonth) return false;
+  if (snap.endMonth && diffMonths(snap.endMonth, targetMonth) > 0) return true;
+  if (item.isLoan && !snap.endMonth) return true;
+  return false;
 }
 
 export function getMonthlySummary(items: PaymentItem[], targetMonth: string): MonthlySummary {
@@ -416,10 +449,16 @@ export function applyMonthlyScheduleUpdate(
   const activeMonths = Object.keys(cleanSchedule).sort();
   const totalAmount =
     Math.round(activeMonths.reduce((s, m) => s + cleanSchedule[m], 0) * 100) / 100;
-  const totalInstallments = Math.max(1, activeMonths.length);
+  const firstActiveMonth = activeMonths[0];
+  const paidMonths = item.paidMonths.filter(
+    (m) => (cleanSchedule[m] ?? 0) > 0 || (firstActiveMonth ? diffMonths(m, firstActiveMonth) > 0 : false)
+  );
+  const priorPaidCount = firstActiveMonth
+    ? paidMonths.filter((m) => diffMonths(m, firstActiveMonth) > 0).length
+    : 0;
+  const totalInstallments = Math.max(1, activeMonths.length + priorPaidCount);
   const startMonth = activeMonths[0] ?? item.startMonth;
   const monthlyAmount = activeMonths.length > 0 ? cleanSchedule[activeMonths[0]] : 0;
-  const paidMonths = item.paidMonths.filter((m) => (cleanSchedule[m] ?? 0) > 0);
   const trimmedNote = note?.trim();
   const nextNotes = trimmedNote
     ? item.notes

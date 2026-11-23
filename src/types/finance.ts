@@ -208,7 +208,7 @@ export interface BankMeta {
   accentColor: string;
 }
 
-export const BANK_OPTIONS: BankMeta[] = [
+const ALL_BANK_METAS: BankMeta[] = [
   { key: 'qnb', label: 'QNB Bank', shortLabel: 'QNB', website: 'qnb.com.tr', brandColor: '#521763', accentColor: '#A855F7' },
   { key: 'isbank', label: 'İş Bankası (Maximum)', shortLabel: 'İş Bankası', website: 'isbank.com.tr', brandColor: '#002F6C', accentColor: '#E11D74' },
   { key: 'akbank', label: 'Akbank (Axess / Wings)', shortLabel: 'Akbank', website: 'akbank.com', brandColor: '#E11D2E', accentColor: '#FCA5A5' },
@@ -232,7 +232,25 @@ export const BANK_OPTIONS: BankMeta[] = [
   { key: 'other', label: 'Diğer / Özel Site', shortLabel: 'Diğer', website: '', brandColor: '#475569', accentColor: '#CBD5E1' },
 ];
 
-export const BANK_META_MAP: Record<BankKey, BankMeta> = BANK_OPTIONS.reduce(
+const PICKER_BANK_KEYS: ReadonlySet<BankKey> = new Set([
+  'qnb',
+  'isbank',
+  'akbank',
+  'ziraat',
+  'garanti',
+  'yapikredi',
+  'enpara',
+  'denizbank',
+  'halkbank',
+  'vakifbank',
+  'other',
+]);
+
+export const BANK_OPTIONS: BankMeta[] = ALL_BANK_METAS.filter((item) =>
+  PICKER_BANK_KEYS.has(item.key)
+);
+
+export const BANK_META_MAP: Record<BankKey, BankMeta> = ALL_BANK_METAS.reduce(
   (acc, item) => {
     acc[item.key] = item;
     return acc;

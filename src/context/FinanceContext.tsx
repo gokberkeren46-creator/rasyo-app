@@ -69,6 +69,7 @@ import {
   buildMonthlyAmountsMap,
   generateId,
   generateIncomeId,
+  getCardDueMonthShift,
   getCurrentMonthKey,
   getItemMonthSnapshot,
   getMonthlyIncomeSummary,
@@ -1108,8 +1109,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const cleanedCardNotes = existingCard.notes
           ?.replace(/\s*\(Aktif borç yok\)/gi, '')
           .trim();
+        const mergedPaidMonths = Array.from(
+          new Set([...existingCard.paidMonths, ...input.paidMonths])
+        ).sort();
         const cardWithSub: PaymentItem = {
           ...existingCard,
+          paidMonths: mergedPaidMonths,
           notes: cleanedCardNotes || undefined,
           subEntries: [...(existingCard.subEntries ?? []), newSubEntry],
         };
@@ -1249,10 +1254,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       const nextItems = itemsRef.current.map((item) => {
         if (item.id !== itemId) return item;
-        const exists = item.paidMonths.includes(monthKey);
+        const shift = getCardDueMonthShift(item);
+        const storageMonth = shift > 0 ? addMonths(monthKey, -shift) : monthKey;
+        const exists = item.paidMonths.includes(storageMonth);
         const nextPaidMonths = exists
-          ? item.paidMonths.filter((m) => m !== monthKey)
-          : [...item.paidMonths, monthKey].sort();
+          ? item.paidMonths.filter((m) => m !== storageMonth)
+          : [...item.paidMonths, storageMonth].sort();
 
         const updated: PaymentItem = {
           ...item,
@@ -1306,15 +1313,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       mode: 'replace' | 'add' = 'replace',
       note?: string
     ): Promise<void> => {
+      const targetItem = itemsRef.current.find((i) => i.id === itemId);
+      const shift = targetItem ? getCardDueMonthShift(targetItem) : 0;
+      const targetScheduleMonth = shift > 0 ? addMonths(monthKey, -shift) : monthKey;
       await mutateItemSchedule(
         itemId,
         (schedule) => {
-          const current = schedule[monthKey] ?? 0;
+          const current = schedule[targetScheduleMonth] ?? 0;
           const nextAmount = mode === 'add' ? current + amount : amount;
           if (nextAmount <= 0) {
-            delete schedule[monthKey];
+            delete schedule[targetScheduleMonth];
           } else {
-            schedule[monthKey] = Math.round(nextAmount * 100) / 100;
+            schedule[targetScheduleMonth] = Math.round(nextAmount * 100) / 100;
           }
         },
         note
@@ -1335,11 +1345,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const safeAmt = Math.max(0, monthlyInstallmentAmount);
       if (safeAmt <= 0) return;
 
+      const targetItem = itemsRef.current.find((i) => i.id === itemId);
+      const shift = targetItem ? getCardDueMonthShift(targetItem) : 0;
+      const effectiveStartKey = shift > 0 ? addMonths(startMonthKey, -shift) : startMonthKey;
+
       await mutateItemSchedule(
         itemId,
         (schedule) => {
           for (let i = 0; i < safeCount; i += 1) {
-            const targetM = addMonths(startMonthKey, i);
+            const targetM = addMonths(effectiveStartKey, i);
             schedule[targetM] = Math.round(((schedule[targetM] ?? 0) + safeAmt) * 100) / 100;
           }
         },
