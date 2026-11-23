@@ -46,15 +46,31 @@ import { CurrencyFlagIcon } from './CurrencyFlagIcon';
 import { MonthNavigator } from './MonthNavigator';
 
 type ForecastSpan = 2 | 3 | 6 | 9 | 12;
+type IncomeScheduleMode = 'recurring' | 'limited' | 'one_time';
 
 const FORECAST_SPANS: ForecastSpan[] = [2, 3, 6, 9, 12];
+const DURATION_PRESETS = [2, 3, 4, 6, 9, 12];
 
 const QUICK_INCOME_TEMPLATES: {
   title: string;
   label: string;
   category: IncomeCategory;
   frequency: IncomeFrequency;
+  durationMonths?: number;
 }[] = [
+  {
+    title: 'Hesaptaki Nakit',
+    label: '🏦 Hesap / Nakit Bakiye',
+    category: 'mevcut_bakiye',
+    frequency: 'one_time',
+  },
+  {
+    title: '3 Aylık Alacak',
+    label: '📅 3 Aylık Alacak',
+    category: 'diger_gelir',
+    frequency: 'recurring',
+    durationMonths: 3,
+  },
   { title: 'Aylık Maaş', label: '💼 Aylık Maaş', category: 'maas', frequency: 'recurring' },
   {
     title: 'Kira Geliri',
@@ -84,8 +100,15 @@ const IncomeFormContent: React.FC<{
     useFinance();
   const colors = getThemeColors(themeMode);
 
-  const [frequency, setFrequency] = useState<IncomeFrequency>(
-    editingIncome?.frequency ?? 'recurring'
+  const [scheduleMode, setScheduleMode] = useState<IncomeScheduleMode>(() => {
+    if (editingIncome?.frequency === 'one_time') return 'one_time';
+    if (editingIncome?.endMonth) return 'limited';
+    return 'recurring';
+  });
+  const [durationMonthsInput, setDurationMonthsInput] = useState<string>(() =>
+    editingIncome?.endMonth
+      ? String(Math.max(1, diffMonths(editingIncome.startMonth, editingIncome.endMonth) + 1))
+      : '3'
   );
   const [currency, setCurrency] = useState<IncomeCurrency>(
     editingIncome?.currency ?? 'TRY'
@@ -110,11 +133,34 @@ const IncomeFormContent: React.FC<{
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  const parsedDuration = Math.min(
+    60,
+    Math.max(1, Math.round(Number(durationMonthsInput.replace(/\D/g, '')) || 3))
+  );
+  const computedEndMonth = addMonths(startMonth, parsedDuration - 1);
+  const frequency: IncomeFrequency = scheduleMode === 'one_time' ? 'one_time' : 'recurring';
+
   const handleApplyTemplate = (tpl: (typeof QUICK_INCOME_TEMPLATES)[number]) => {
     setCategory(tpl.category);
-    setFrequency(tpl.frequency);
+    if (tpl.durationMonths) {
+      setScheduleMode('limited');
+      setDurationMonthsInput(String(tpl.durationMonths));
+    } else {
+      setScheduleMode(tpl.frequency);
+    }
+    if (!editingIncome && tpl.category === 'mevcut_bakiye') {
+      setMarkReceivedThisMonth(true);
+    }
     if (!title.trim()) {
       setTitle(tpl.title);
+    }
+  };
+
+  const handleSelectCategory = (catKey: IncomeCategory) => {
+    setCategory(catKey);
+    if (!editingIncome && catKey === 'mevcut_bakiye') {
+      setScheduleMode('one_time');
+      setMarkReceivedThisMonth(true);
     }
   };
 
@@ -141,6 +187,9 @@ const IncomeFormContent: React.FC<{
       ? Array.from(new Set([...existingReceived, selectedMonth]))
       : existingReceived.filter((m) => m !== selectedMonth);
 
+    const resolvedEndMonth =
+      scheduleMode === 'limited' ? addMonths(startMonth, parsedDuration - 1) : undefined;
+
     setIsSaving(true);
     try {
       if (editingIncome) {
@@ -151,6 +200,7 @@ const IncomeFormContent: React.FC<{
           currency,
           amount: parsedAmount,
           startMonth,
+          endMonth: resolvedEndMonth,
           depositDay: cleanDepositDay,
           receivedMonths: nextReceived,
           notes: notes.trim() || undefined,
@@ -163,6 +213,7 @@ const IncomeFormContent: React.FC<{
           currency,
           amount: parsedAmount,
           startMonth,
+          endMonth: resolvedEndMonth,
           depositDay: cleanDepositDay,
           receivedMonths: nextReceived,
           notes: notes.trim() || undefined,
@@ -230,16 +281,16 @@ const IncomeFormContent: React.FC<{
             </Text>
             <View style={styles.freqRow}>
               <Pressable
-                onPress={() => setFrequency('recurring')}
+                onPress={() => setScheduleMode('recurring')}
                 style={[
                   styles.freqPill,
                   {
                     backgroundColor:
-                      frequency === 'recurring'
+                      scheduleMode === 'recurring'
                         ? colors.successSoft
                         : colors.surfaceElevated,
                     borderColor:
-                      frequency === 'recurring' ? colors.success : colors.border,
+                      scheduleMode === 'recurring' ? colors.success : colors.border,
                   },
                 ]}
               >
@@ -248,27 +299,27 @@ const IncomeFormContent: React.FC<{
                     styles.freqPillText,
                     {
                       color:
-                        frequency === 'recurring'
+                        scheduleMode === 'recurring'
                           ? colors.success
                           : colors.textSecondary,
                     },
                   ]}
                 >
-                  🔄 Düzenli Gelir (Her Ay)
+                  🔄 Düzenli (Her Ay)
                 </Text>
               </Pressable>
 
               <Pressable
-                onPress={() => setFrequency('one_time')}
+                onPress={() => setScheduleMode('limited')}
                 style={[
                   styles.freqPill,
                   {
                     backgroundColor:
-                      frequency === 'one_time'
-                        ? colors.primarySoft
+                      scheduleMode === 'limited'
+                        ? colors.warningSoft
                         : colors.surfaceElevated,
                     borderColor:
-                      frequency === 'one_time' ? colors.primary : colors.border,
+                      scheduleMode === 'limited' ? colors.warning : colors.border,
                   },
                 ]}
               >
@@ -277,22 +328,111 @@ const IncomeFormContent: React.FC<{
                     styles.freqPillText,
                     {
                       color:
-                        frequency === 'one_time'
+                        scheduleMode === 'limited'
+                          ? colors.warning
+                          : colors.textSecondary,
+                    },
+                  ]}
+                >
+                  📅 Belirli Süre (Örn: 3 Ay)
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setScheduleMode('one_time')}
+                style={[
+                  styles.freqPill,
+                  {
+                    backgroundColor:
+                      scheduleMode === 'one_time'
+                        ? colors.primarySoft
+                        : colors.surfaceElevated,
+                    borderColor:
+                      scheduleMode === 'one_time' ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.freqPillText,
+                    {
+                      color:
+                        scheduleMode === 'one_time'
                           ? colors.primary
                           : colors.textSecondary,
                     },
                   ]}
                 >
-                  ⚡ Anlık Gelir (Sadece Bu Ay)
+                  ⚡ Tek Seferlik (1 Ay)
                 </Text>
               </Pressable>
             </View>
 
-            {frequency === 'one_time' && (
+            {scheduleMode === 'limited' && (
+              <View style={styles.durationSection}>
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                  Kaç Ay Boyunca Alınacak?
+                </Text>
+                <View style={styles.durationInputRow}>
+                  <View style={styles.chipsWrap}>
+                    {DURATION_PRESETS.map((mCount) => {
+                      const activePreset = parsedDuration === mCount;
+                      return (
+                        <Pressable
+                          key={mCount}
+                          onPress={() => setDurationMonthsInput(String(mCount))}
+                          style={[
+                            styles.templateChip,
+                            {
+                              backgroundColor: activePreset
+                                ? colors.warningSoft
+                                : colors.surfaceElevated,
+                              borderColor: activePreset ? colors.warning : colors.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.templateChipText,
+                              {
+                                color: activePreset ? colors.warning : colors.textSecondary,
+                              },
+                            ]}
+                          >
+                            {mCount} Ay
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <TextInput
+                    value={durationMonthsInput}
+                    onChangeText={setDurationMonthsInput}
+                    keyboardType="number-pad"
+                    placeholder="3"
+                    placeholderTextColor={colors.textMuted}
+                    style={[
+                      styles.durationInput,
+                      {
+                        backgroundColor: colors.surfaceMuted,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={[styles.oneTimeHintBox, { backgroundColor: colors.warningSoft }]}>
+                  <Text style={[styles.oneTimeHintText, { color: colors.warning }]}>
+                    📅 {formatMonthLabel(startMonth, true)} – {formatMonthLabel(computedEndMonth, true)} arası toplam {parsedDuration} ay boyunca gelirlerine eklenir, sonra otomatik biter.
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {scheduleMode === 'one_time' && (
               <View style={[styles.oneTimeHintBox, { backgroundColor: colors.primarySoft }]}>
                 <Text style={[styles.oneTimeHintText, { color: colors.primary }]}>
-                  ⚡ Bu anlık gelir yalnızca {formatMonthLabel(startMonth)} ayına eklenir;
-                  diğer aylarda görünmez ve toplam bakiyeye eklenmez.
+                  ⚡ Bu anlık gelir veya hesap bakiyesi yalnızca {formatMonthLabel(startMonth)} ayına eklenir; diğer aylarda görünmez.
                 </Text>
               </View>
             )}
@@ -356,7 +496,7 @@ const IncomeFormContent: React.FC<{
                 return (
                   <Pressable
                     key={cat.key}
-                    onPress={() => setCategory(cat.key)}
+                    onPress={() => handleSelectCategory(cat.key)}
                     style={[
                       styles.catChip,
                       {
@@ -608,6 +748,7 @@ export const IncomeScreen: React.FC = () => {
     monthlyIncomeSummary,
     portfolioSummary,
     setActiveScreen,
+    updateIncomeItem,
     deleteIncomeItem,
     toggleIncomeMonthReceived,
     refreshExchangeRates,
@@ -628,6 +769,9 @@ export const IncomeScreen: React.FC = () => {
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [adjustingId, setAdjustingId] = useState<string | null>(null);
+  const [adjustAmountInput, setAdjustAmountInput] = useState('');
+  const [isAdjusting, setIsAdjusting] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingIncome, setEditingIncome] = useState<IncomeItem | null>(null);
   const [manualEditOpen, setManualEditOpen] = useState(false);
@@ -811,6 +955,35 @@ export const IncomeScreen: React.FC = () => {
   const openEditIncome = (inc: IncomeItem) => {
     setEditingIncome(inc);
     setModalVisible(true);
+  };
+
+  const handleApplyBalanceAdjust = async (
+    item: IncomeItem,
+    currentOriginalAmount: number,
+    sign: -1 | 1
+  ) => {
+    const raw = Number(adjustAmountInput.replace(/\s+/g, '').replace(',', '.'));
+    if (!Number.isFinite(raw) || raw <= 0) return;
+
+    const delta = Math.round(raw * 100) / 100;
+    const nextAmt = Math.max(0, Math.round((currentOriginalAmount + sign * delta) * 100) / 100);
+    setIsAdjusting(true);
+    try {
+      if (item.frequency === 'one_time') {
+        if (nextAmt <= 0) {
+          await deleteIncomeItem(item.id);
+        } else {
+          await updateIncomeItem(item.id, { amount: nextAmt });
+        }
+      } else {
+        const nextMonthly = { ...(item.monthlyAmounts ?? {}), [selectedMonth]: nextAmt };
+        await updateIncomeItem(item.id, { monthlyAmounts: nextMonthly });
+      }
+      setAdjustingId(null);
+      setAdjustAmountInput('');
+    } finally {
+      setIsAdjusting(false);
+    }
   };
 
   const net = monthlyIncomeSummary.netBalance;
@@ -1729,9 +1902,14 @@ export const IncomeScreen: React.FC = () => {
         <View style={styles.incomeGrid}>
           {filteredSnapshots.map((snap) => {
             const { item } = snap;
-            const catMeta = INCOME_CATEGORY_MAP[item.category];
+            const catMeta = INCOME_CATEGORY_MAP[item.category] ?? INCOME_CATEGORY_MAP.diger_gelir;
             const isConfirming = confirmDeleteId === item.id;
+            const isAdjustOpen = adjustingId === item.id;
             const isRecurring = item.frequency === 'recurring';
+            const isLimited = isRecurring && Boolean(item.endMonth);
+            const limitedDurationCount = item.endMonth
+              ? Math.max(1, diffMonths(item.startMonth, item.endMonth) + 1)
+              : 0;
 
             return (
               <View
@@ -1786,19 +1964,31 @@ export const IncomeScreen: React.FC = () => {
                       style={[
                         styles.freqBadge,
                         {
-                          backgroundColor: isRecurring
-                            ? colors.successSoft
-                            : colors.primarySoft,
+                          backgroundColor: isLimited
+                            ? colors.warningSoft
+                            : isRecurring
+                              ? colors.successSoft
+                              : colors.primarySoft,
                         },
                       ]}
                     >
                       <Text
                         style={[
                           styles.freqBadgeText,
-                          { color: isRecurring ? colors.success : colors.primary },
+                          {
+                            color: isLimited
+                              ? colors.warning
+                              : isRecurring
+                                ? colors.success
+                                : colors.primary,
+                          },
                         ]}
                       >
-                        {isRecurring ? '🔄 DÜZENLİ GELİR' : '⚡ ANLIK GELİR (BU AY)'}
+                        {isLimited
+                          ? `📅 SÜRELİ (${limitedDurationCount} AY)`
+                          : isRecurring
+                            ? '🔄 DÜZENLİ GELİR'
+                            : '⚡ ANLIK GELİR (BU AY)'}
                       </Text>
                     </View>
                   </View>
@@ -1810,9 +2000,11 @@ export const IncomeScreen: React.FC = () => {
                   </Text>
                   <Text style={[styles.incomeDateLine, { color: colors.textMuted }]}>
                     📅 Yatış Günü: Ayın {item.depositDay}&apos;i
-                    {!snap.isActiveInTargetMonth
-                      ? ` • Başlangıç: ${formatMonthLabel(item.startMonth, true)}`
-                      : ''}
+                    {isLimited && item.endMonth
+                      ? ` • ${formatMonthLabel(item.startMonth, true)} – ${formatMonthLabel(item.endMonth, true)} (${limitedDurationCount} Ay)`
+                      : !snap.isActiveInTargetMonth
+                        ? ` • Başlangıç: ${formatMonthLabel(item.startMonth, true)}`
+                        : ''}
                   </Text>
                 </View>
 
@@ -1876,7 +2068,110 @@ export const IncomeScreen: React.FC = () => {
                   </Text>
                 ) : null}
 
+                {isAdjustOpen && (
+                  <View
+                    style={[
+                      styles.adjustBox,
+                      {
+                        backgroundColor: colors.surfaceMuted,
+                        borderColor: colors.borderStrong,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.adjustTitle, { color: colors.textSecondary }]}>
+                      💸 Bakiye Güncelle / Harcama Düş ({formatMonthLabel(selectedMonth, true)})
+                    </Text>
+                    <TextInput
+                      value={adjustAmountInput}
+                      onChangeText={setAdjustAmountInput}
+                      keyboardType="decimal-pad"
+                      placeholder="Tutar (ör. 35)"
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.adjustInput,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          color: colors.text,
+                        },
+                      ]}
+                    />
+                    <View style={styles.adjustActionsRow}>
+                      <Pressable
+                        disabled={isAdjusting}
+                        onPress={() =>
+                          void handleApplyBalanceAdjust(item, snap.originalAmountInTargetMonth, -1)
+                        }
+                        style={[
+                          styles.adjustBtn,
+                          { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
+                        ]}
+                      >
+                        <Text style={[styles.adjustBtnText, { color: colors.danger }]}>
+                          − Düş (Harcadım)
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        disabled={isAdjusting}
+                        onPress={() =>
+                          void handleApplyBalanceAdjust(item, snap.originalAmountInTargetMonth, 1)
+                        }
+                        style={[
+                          styles.adjustBtn,
+                          { backgroundColor: colors.successSoft, borderColor: colors.success },
+                        ]}
+                      >
+                        <Text style={[styles.adjustBtnText, { color: colors.success }]}>
+                          + Ekle
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => {
+                          setAdjustingId(null);
+                          setAdjustAmountInput('');
+                        }}
+                        style={[
+                          styles.adjustBtn,
+                          { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                        ]}
+                      >
+                        <Text style={[styles.adjustBtnText, { color: colors.textMuted }]}>
+                          İptal
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+
                 <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+                  {snap.isActiveInTargetMonth && snap.amountInTargetMonth > 0 && !isConfirming && (
+                    <Pressable
+                      onPress={() => {
+                        setAdjustingId(isAdjustOpen ? null : item.id);
+                        setAdjustAmountInput('');
+                      }}
+                      style={({ pressed }) => [
+                        styles.footerBtn,
+                        {
+                          backgroundColor: isAdjustOpen ? colors.warningSoft : colors.primarySoft,
+                          borderColor: isAdjustOpen ? colors.warning : 'transparent',
+                          opacity: pressed ? 0.8 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.footerBtnText,
+                          { color: isAdjustOpen ? colors.warning : colors.primary },
+                        ]}
+                      >
+                        💸 Harcadım / Güncelle
+                      </Text>
+                    </Pressable>
+                  )}
+
                   <Pressable
                     onPress={() => openEditIncome(item)}
                     style={({ pressed }) => [
@@ -2368,6 +2663,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingTop: 12,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -2462,7 +2758,7 @@ const styles = StyleSheet.create({
   },
   freqPill: {
     flex: 1,
-    minWidth: 180,
+    minWidth: 145,
     borderRadius: 11,
     borderWidth: 1,
     paddingVertical: 10,
@@ -2858,6 +3154,59 @@ const styles = StyleSheet.create({
   },
   overallItemVal: {
     fontSize: 13,
+    fontWeight: '800',
+  },
+  durationSection: {
+    gap: 8,
+    marginTop: 4,
+  },
+  durationInputRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  durationInput: {
+    width: 64,
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  adjustBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 11,
+    gap: 8,
+  },
+  adjustTitle: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  adjustInput: {
+    borderRadius: 9,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  adjustActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  adjustBtn: {
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  adjustBtnText: {
+    fontSize: 11.5,
     fontWeight: '800',
   },
 });

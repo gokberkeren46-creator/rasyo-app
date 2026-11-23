@@ -101,6 +101,7 @@ export interface ExchangeRatesState {
 }
 
 export type IncomeCategory =
+  | 'mevcut_bakiye'
   | 'maas'
   | 'prim_ikramiye'
   | 'freelance'
@@ -160,6 +161,7 @@ export interface IncomeCategoryMeta {
 }
 
 export const INCOME_CATEGORIES: IncomeCategoryMeta[] = [
+  { key: 'mevcut_bakiye', label: 'Hesap / Nakit Bakiye', icon: '🏦', color: '#0EA5E9' },
   { key: 'maas', label: 'Maaş', icon: '💼', color: '#10B981' },
   { key: 'prim_ikramiye', label: 'Prim & İkramiye', icon: '🎁', color: '#6366F1' },
   { key: 'freelance', label: 'Ek İş & Freelance', icon: '💻', color: '#8B5CF6' },

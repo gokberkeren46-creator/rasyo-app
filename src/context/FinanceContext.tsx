@@ -134,6 +134,7 @@ export interface CreateIncomeInput {
   frequency: IncomeFrequency;
   currency?: IncomeCurrency;
   amount: number;
+  monthlyAmounts?: Record<string, number>;
   startMonth: string;
   endMonth?: string;
   depositDay: number;
@@ -1671,6 +1672,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         frequency: input.frequency,
         currency: input.currency ?? 'TRY',
         amount: cleanAmount,
+        monthlyAmounts: input.monthlyAmounts,
         startMonth: input.startMonth,
         endMonth: input.endMonth,
         depositDay: cleanDepositDay,
@@ -1707,8 +1709,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           input.amount !== undefined
             ? Math.max(0, Math.round(input.amount * 100) / 100)
             : target.amount,
+        monthlyAmounts:
+          'monthlyAmounts' in input ? input.monthlyAmounts : target.monthlyAmounts,
         startMonth: input.startMonth !== undefined ? input.startMonth : target.startMonth,
-        endMonth: input.endMonth !== undefined ? input.endMonth : target.endMonth,
+        endMonth: 'endMonth' in input ? input.endMonth || undefined : target.endMonth,
         depositDay:
           input.depositDay !== undefined
             ? Math.min(31, Math.max(1, Math.round(input.depositDay) || 15))
