@@ -11,12 +11,25 @@ import { PaymentFormModal } from './src/components/PaymentFormModal';
 import { PinLockScreen } from './src/components/PinLockScreen';
 import { PortfolioScreen } from './src/components/PortfolioScreen';
 import { SuperAppLayout } from './src/components/SuperAppLayout';
+import { OnboardingGuideModal, WelcomeAuthScreen } from './src/components/WelcomeAuthScreen';
 import { FinanceProvider, useFinance } from './src/context/FinanceContext';
 import { getThemeColors } from './src/theme/colors';
 import { PaymentItem } from './src/types/finance';
 
 const SuperAppShell: React.FC = () => {
-  const { isHydrated, isLocked, activeScreen, themeMode } = useFinance();
+  const {
+    isHydrated,
+    isAuthChecked,
+    isLocked,
+    activeScreen,
+    themeMode,
+    supabaseUser,
+    isGuestMode,
+    hasCompletedOnboarding,
+    isOnboardingOpen,
+    closeOnboardingGuide,
+    exitGuestMode,
+  } = useFinance();
   const colors = getThemeColors(themeMode);
 
   useEffect(() => {
@@ -45,13 +58,13 @@ const SuperAppShell: React.FC = () => {
     setPaymentModalVisible(true);
   };
 
-  if (!isHydrated) {
+  if (!isHydrated || !isAuthChecked) {
     return (
       <View style={[styles.loadingRoot, { backgroundColor: colors.bg }]}>
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-          Finansal Tablo hazırlanıyor...
+          Finansal Tablo ve bulut yedeği hazırlanıyor...
         </Text>
       </View>
     );
@@ -62,6 +75,15 @@ const SuperAppShell: React.FC = () => {
       <View style={styles.flexRoot}>
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
         <PinLockScreen />
+      </View>
+    );
+  }
+
+  if (!supabaseUser && !isGuestMode) {
+    return (
+      <View style={styles.flexRoot}>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <WelcomeAuthScreen />
       </View>
     );
   }
@@ -104,6 +126,15 @@ const SuperAppShell: React.FC = () => {
       <CloudSettingsModal
         visible={settingsModalVisible}
         onClose={() => setSettingsModalVisible(false)}
+      />
+
+      <OnboardingGuideModal
+        visible={!hasCompletedOnboarding || isOnboardingOpen}
+        onClose={closeOnboardingGuide}
+        onSwitchToAccount={() => {
+          closeOnboardingGuide();
+          void exitGuestMode();
+        }}
       />
     </View>
   );

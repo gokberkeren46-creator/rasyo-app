@@ -99,6 +99,8 @@ const STORAGE_KEYS = {
   PENDING_DELETES: '@superapp_pending_deletes_v1',
   PENDING_SYNC: '@superapp_pending_sync_v1',
   LOCAL_MODIFIED_AT: '@superapp_local_modified_at_v1',
+  GUEST_MODE: '@superapp_guest_mode_v1',
+  ONBOARDING_DONE: '@superapp_onboarding_done_v1',
 };
 
 type PendingDeleteTable = 'payment_items' | 'card_accounts' | 'incomes' | 'portfolio_holdings';
@@ -169,6 +171,10 @@ interface FinanceContextValue {
   exchangeRates: ExchangeRatesState;
   isRefreshingRates: boolean;
   isHydrated: boolean;
+  isAuthChecked: boolean;
+  isGuestMode: boolean;
+  hasCompletedOnboarding: boolean;
+  isOnboardingOpen: boolean;
   selectedMonth: string;
   activeScreen: ActiveScreen;
   themeMode: ThemeMode;
@@ -256,6 +262,11 @@ interface FinanceContextValue {
     password: string
   ) => Promise<{ ok: boolean; message?: string; error?: string }>;
   signOutCloud: () => Promise<void>;
+  enterGuestMode: () => Promise<void>;
+  exitGuestMode: () => Promise<void>;
+  completeOnboarding: () => Promise<void>;
+  openOnboardingGuide: () => void;
+  closeOnboardingGuide: () => void;
   triggerManualSync: () => Promise<{ ok: boolean; error?: string }>;
   savePinCode: (pin: string | null) => Promise<void>;
   unlockWithPin: (pin: string) => boolean;
@@ -283,6 +294,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
   const [isRefreshingRates, setIsRefreshingRates] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
+  const [isGuestMode, setIsGuestMode] = useState(false);
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey);
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('hub');
   const [themeMode, setThemeMode] = useState<ThemeMode>('light');
@@ -682,6 +697,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           rawPendingDeletes,
           rawPendingSync,
           rawLocalModifiedAt,
+          rawGuestMode,
+          rawOnboardingDone,
         ] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.ITEMS),
           AsyncStorage.getItem(STORAGE_KEYS.CARDS),
@@ -695,6 +712,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           AsyncStorage.getItem(STORAGE_KEYS.PENDING_DELETES),
           AsyncStorage.getItem(STORAGE_KEYS.PENDING_SYNC),
           AsyncStorage.getItem(STORAGE_KEYS.LOCAL_MODIFIED_AT),
+          AsyncStorage.getItem(STORAGE_KEYS.GUEST_MODE),
+          AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
         ]);
 
         if (cancelled) return;
@@ -855,6 +874,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         } else {
           localModifiedAtRef.current = 0;
         }
+
+        if (rawGuestMode === '1') {
+          setIsGuestMode(true);
+        }
+        if (rawOnboardingDone === '1') {
+          setHasCompletedOnboarding(true);
+        }
       } finally {
         if (!cancelled) {
           setIsHydrated(true);
@@ -895,6 +921,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Listen to Supabase Auth session changes
   useEffect(() => {
+    if (!isHydrated) return;
     if (!supabaseClient) {
       supabaseUserRef.current = null;
       return;
@@ -902,18 +929,24 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     let cancelled = false;
     getCurrentSupabaseUser(supabaseClient)
-      .then((user) => {
+      .then(async (user) => {
         if (cancelled) return;
         supabaseUserRef.current = user;
         setSupabaseUser(user);
-        if (!user) {
+        if (user) {
+          await runFullCloudSync();
+        } else {
           setSupabaseStatus('local_only');
+        }
+        if (!cancelled) {
+          setIsAuthChecked(true);
         }
       })
       .catch(() => {
         if (!cancelled) {
           supabaseUserRef.current = null;
           setSupabaseUser(null);
+          setIsAuthChecked(true);
         }
       });
 
@@ -931,7 +964,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cancelled = true;
       authSub.subscription.unsubscribe();
     };
-  }, [supabaseClient]);
+  }, [isHydrated, supabaseClient, runFullCloudSync]);
 
   // Two-way sync across all 4 modules, offline-to-online auto reconnect, and realtime updates
   useEffect(() => {
@@ -2249,13 +2282,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           return { ok: false, error: res.error || 'Giriş yapılamadı.' };
         }
         supabaseUserRef.current = res.user;
+        // Pull directly from cloud backup on login so the user's cloud backup opens immediately
+        localModifiedAtRef.current = 0;
+        await runFullCloudSync();
+        setIsGuestMode(false);
+        await AsyncStorage.removeItem(STORAGE_KEYS.GUEST_MODE).catch(() => {});
         setSupabaseUser(res.user);
         return { ok: true };
       } finally {
         setIsAuthLoading(false);
       }
     },
-    [supabaseClient]
+    [supabaseClient, runFullCloudSync]
   );
 
   const signUpCloud = useCallback(
@@ -2279,6 +2317,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         if (res.user) {
           supabaseUserRef.current = res.user;
+          await runFullCloudSync();
+          setIsGuestMode(false);
+          await AsyncStorage.removeItem(STORAGE_KEYS.GUEST_MODE).catch(() => {});
           setSupabaseUser(res.user);
         }
         return { ok: true, message: res.message };
@@ -2286,7 +2327,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setIsAuthLoading(false);
       }
     },
-    [supabaseClient]
+    [supabaseClient, runFullCloudSync]
   );
 
   const signOutCloud = useCallback(async (): Promise<void> => {
@@ -2297,12 +2338,50 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await clearOfflineQueue();
       supabaseUserRef.current = null;
       setSupabaseUser(null);
+      setIsGuestMode(false);
+      await AsyncStorage.removeItem(STORAGE_KEYS.GUEST_MODE).catch(() => {});
       setSupabaseStatus('local_only');
       setSyncError(null);
     } finally {
       setIsAuthLoading(false);
     }
   }, [clearOfflineQueue, supabaseClient]);
+
+  const enterGuestMode = useCallback(async (): Promise<void> => {
+    setIsGuestMode(true);
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.GUEST_MODE, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const exitGuestMode = useCallback(async (): Promise<void> => {
+    setIsGuestMode(false);
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEYS.GUEST_MODE);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const completeOnboarding = useCallback(async (): Promise<void> => {
+    setHasCompletedOnboarding(true);
+    setIsOnboardingOpen(false);
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING_DONE, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const openOnboardingGuide = useCallback(() => {
+    setIsOnboardingOpen(true);
+  }, []);
+
+  const closeOnboardingGuide = useCallback(() => {
+    setIsOnboardingOpen(false);
+  }, []);
 
   const triggerManualSync = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     return runFullCloudSync();
@@ -2565,6 +2644,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     exchangeRates,
     isRefreshingRates,
     isHydrated,
+    isAuthChecked: !supabaseClient || isAuthChecked,
+    isGuestMode,
+    hasCompletedOnboarding,
+    isOnboardingOpen,
     selectedMonth,
     activeScreen,
     themeMode,
@@ -2615,6 +2698,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     signInCloud,
     signUpCloud,
     signOutCloud,
+    enterGuestMode,
+    exitGuestMode,
+    completeOnboarding,
+    openOnboardingGuide,
+    closeOnboardingGuide,
     triggerManualSync,
     savePinCode,
     unlockWithPin,

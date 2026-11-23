@@ -44,47 +44,50 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     portfolioSummary,
     pinCode,
     lockApp,
+    openOnboardingGuide,
   } = useFinance();
 
   const colors = getThemeColors(themeMode);
 
   const syncMeta = (() => {
-    if (supabaseUser && hasPendingCloudSync) {
+    if (!supabaseUser) {
       return {
-        label: '📴 Çevrimdışı (Bekleyen)',
-        shortLabel: '📴 Bekleyen',
+        label: '💾 Yerel Kayıt',
+        shortLabel: '💾 Yerel Kayıt',
+        dot: colors.warning,
+        bg: colors.warningSoft,
+      };
+    }
+    if (hasPendingCloudSync) {
+      return {
+        label: '💾 Yerel Kayıt • 📴 Yedek Bekliyor',
+        shortLabel: '💾 Yerel • 📴 Bekliyor',
         dot: colors.warning,
         bg: colors.warningSoft,
       };
     }
     switch (supabaseStatus) {
-      case 'synced':
-        return {
-          label: '☁️ Bulut Aktif',
-          shortLabel: '☁️ Bulut',
-          dot: colors.success,
-          bg: colors.successSoft,
-        };
       case 'syncing':
         return {
-          label: '🔄 Eşitleniyor...',
-          shortLabel: '🔄 Eşitleniyor',
+          label: '💾 Yerel Kayıt • 🔄 Eşitleniyor...',
+          shortLabel: '💾 Yerel • 🔄 Eşitleniyor',
           dot: colors.accent,
           bg: colors.accentSoft,
         };
       case 'error':
         return {
-          label: '⚠️ Senkron Hatası',
-          shortLabel: '⚠️ Hata',
+          label: '💾 Yerel Kayıt • ⚠️ Yedek Hatası',
+          shortLabel: '💾 Yerel • ⚠️ Hata',
           dot: colors.danger,
           bg: colors.dangerSoft,
         };
+      case 'synced':
       default:
         return {
-          label: '💾 Yerel Mod',
-          shortLabel: '💾 Yerel',
-          dot: colors.warning,
-          bg: colors.warningSoft,
+          label: '💾 Yerel Kayıt • ☁️ Yedekleme Açık',
+          shortLabel: '💾 Yerel Kayıt • Yedekleme Açık',
+          dot: colors.success,
+          bg: colors.successSoft,
         };
     }
   })();
@@ -226,6 +229,22 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 
             <View style={styles.footerRow}>
               <Pressable
+                onPress={openOnboardingGuide}
+                style={({ pressed }) => [
+                  styles.smallBtn,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
+                  📖 Yönergeler
+                </Text>
+              </Pressable>
+
+              <Pressable
                 onPress={toggleTheme}
                 style={({ pressed }) => [
                   styles.smallBtn,
@@ -316,6 +335,16 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             <Text style={[styles.mobileSyncText, { color: colors.text }]}>
               {syncMeta.shortLabel}
             </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={openOnboardingGuide}
+            style={[
+              styles.iconCircleBtn,
+              { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
+            ]}
+          >
+            <Text style={styles.iconBtnEmoji}>📖</Text>
           </Pressable>
 
           <Pressable

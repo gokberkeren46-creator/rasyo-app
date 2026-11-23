@@ -36,6 +36,8 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     signInCloud,
     signUpCloud,
     signOutCloud,
+    exitGuestMode,
+    openOnboardingGuide,
     triggerManualSync,
     pinCode,
     savePinCode,
@@ -269,24 +271,20 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     applyImportResult(res);
   };
 
-  const statusLabel = !supabaseConfig
-    ? 'Yerel Mod'
-    : !supabaseUser
-      ? 'Giriş Bekleniyor'
-      : hasPendingCloudSync
-        ? 'Çevrimdışı (Bekleyen)'
-        : supabaseStatus === 'synced'
-          ? 'Bağlı & Aktif'
-          : supabaseStatus === 'syncing'
-            ? 'Eşitleniyor'
-            : supabaseStatus === 'error'
-              ? 'Hata'
-              : 'Hazır';
+  const statusLabel = !supabaseConfig || !supabaseUser
+    ? '💾 Yerel Kayıt'
+    : hasPendingCloudSync
+      ? '💾 Yerel Kayıt • 📴 Yedek Bekliyor'
+      : supabaseStatus === 'syncing'
+        ? '💾 Yerel Kayıt • 🔄 Eşitleniyor'
+        : supabaseStatus === 'error'
+          ? '💾 Yerel Kayıt • ⚠️ Hata'
+          : '💾 Yerel Kayıt • ☁️ Yedekleme Açık';
 
   const statusBg =
     supabaseUser && hasPendingCloudSync
       ? colors.warningSoft
-      : supabaseUser && supabaseStatus === 'synced'
+      : supabaseUser && supabaseStatus !== 'error'
         ? colors.successSoft
         : supabaseStatus === 'error'
           ? colors.dangerSoft
@@ -295,7 +293,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   const statusColor =
     supabaseUser && hasPendingCloudSync
       ? colors.warning
-      : supabaseUser && supabaseStatus === 'synced'
+      : supabaseUser && supabaseStatus !== 'error'
         ? colors.success
         : supabaseStatus === 'error'
           ? colors.danger
@@ -431,6 +429,20 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                       ✨ Yeni Hesap Oluştur
                     </Text>
                   </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      onClose();
+                      void exitGuestMode();
+                    }}
+                    style={[
+                      styles.secondaryBtn,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: colors.textSecondary }]}>
+                      🏠 Başlangıç & Yönergeler Ekranına Dön
+                    </Text>
+                  </Pressable>
                 </View>
               </View>
             )}
@@ -474,6 +486,20 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                   >
                     <Text style={styles.primaryBtnText}>
                       {isTestingCloud ? 'Eşitleniyor...' : '🔄 Tümünü Şimdi Eşitle'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      onClose();
+                      openOnboardingGuide();
+                    }}
+                    style={[
+                      styles.secondaryBtn,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+                      📖 Yönergeler
                     </Text>
                   </Pressable>
                   <Pressable
