@@ -4,6 +4,8 @@ import { AppState, Platform } from 'react-native';
 import { createSamplePaymentItems } from '../data/sampleData';
 import {
   createDynamicSupabaseClient,
+  DirtyIdMap,
+  SyncTable,
   deleteCardFromSupabase,
   deleteIncomeFromSupabase,
   deletePaymentFromSupabase,
@@ -14,7 +16,10 @@ import {
   fetchPortfolioFromSupabase,
   getCurrentSupabaseUser,
   getEnvSupabaseConfig,
+  fetchRemoteLatestStampMs,
   getMaxRecordsTimestampMs,
+  getRecordTimestampMs,
+  pushDirtyToSupabase,
   signInWithSupabaseEmail,
   signOutFromSupabase,
   signUpWithSupabaseEmail,
@@ -101,7 +106,66 @@ const STORAGE_KEYS = {
   LOCAL_MODIFIED_AT: '@superapp_local_modified_at_v1',
   GUEST_MODE: '@superapp_guest_mode_v1',
   ONBOARDING_DONE: '@superapp_onboarding_done_v1',
+  DIRTY: '@superapp_dirty_records_v1',
 };
+
+type DirtyStampMap = Record<PendingDeleteTable, Record<string, number>>;
+
+function createEmptyDirtyMap(): DirtyStampMap {
+  return { payment_items: {}, card_accounts: {}, incomes: {}, portfolio_holdings: {} };
+}
+
+function cloneDirtyMap(src: DirtyStampMap): DirtyStampMap {
+  return {
+    payment_items: { ...src.payment_items },
+    card_accounts: { ...src.card_accounts },
+    incomes: { ...src.incomes },
+    portfolio_holdings: { ...src.portfolio_holdings },
+  };
+}
+
+function countDirty(map: DirtyStampMap): number {
+  return (
+    Object.keys(map.payment_items).length +
+    Object.keys(map.card_accounts).length +
+    Object.keys(map.incomes).length +
+    Object.keys(map.portfolio_holdings).length
+  );
+}
+
+function dirtyIdsOf(map: DirtyStampMap): DirtyIdMap {
+  return {
+    payment_items: Object.keys(map.payment_items),
+    card_accounts: Object.keys(map.card_accounts),
+    incomes: Object.keys(map.incomes),
+    portfolio_holdings: Object.keys(map.portfolio_holdings),
+  };
+}
+
+function mergeFreshWithDirty<T extends { id: string; createdAt: string; updatedAt?: string }>(
+  dirty: Record<string, number>,
+  fresh: T[],
+  local: T[]
+): T[] {
+  const map = new Map(fresh.map((f) => [f.id, f]));
+  for (const l of local) {
+    if (dirty[l.id] === undefined) continue;
+    const r = map.get(l.id);
+    if (!r || getRecordTimestampMs(l) >= getRecordTimestampMs(r)) {
+      map.set(l.id, l);
+    }
+  }
+  return Array.from(map.values());
+}
+
+/** Desktop browser = 15 min; apps, tablets and phone browsers = 1 min. */
+function getAutoSaveIntervalMs(): number {
+  if (Platform.OS !== 'web' || typeof navigator === 'undefined') return 60 * 1000;
+  const ua = navigator.userAgent || '';
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua);
+  const isIpadOs = /Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+  return isMobileUa || isIpadOs ? 60 * 1000 : 15 * 60 * 1000;
+}
 
 type PendingDeleteTable = 'payment_items' | 'card_accounts' | 'incomes' | 'portfolio_holdings';
 type PendingDeletesMap = Record<PendingDeleteTable, string[]>;
@@ -186,6 +250,8 @@ interface FinanceContextValue {
   isEnvSupabaseConfigured: boolean;
   supabaseStatus: SyncStatus;
   hasPendingCloudSync: boolean;
+  pendingChangeCount: number;
+  saveChangesNow: () => Promise<{ ok: boolean; error?: string }>;
   syncError: string | null;
   lastSyncedAt: string | null;
   lastBackupUpdatedAt: string | null;
@@ -308,6 +374,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isAuthLoading, setIsAuthLoading] = useState(false);
   const [supabaseStatus, setSupabaseStatus] = useState<SyncStatus>('local_only');
   const [hasPendingCloudSync, setHasPendingCloudSync] = useState(false);
+  const [pendingChangeCount, setPendingChangeCount] = useState(0);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [lastBackupUpdatedAt, setLastBackupUpdatedAt] = useState<string | null>(null);
@@ -319,6 +386,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [supabaseUser]);
 
   const hasPendingSyncRef = useRef(false);
+  const dirtyRef = useRef<DirtyStampMap>(createEmptyDirtyMap());
   const localModifiedAtRef = useRef<number>(0);
   const pendingDeletesRef = useRef<PendingDeletesMap>({ ...EMPTY_PENDING_DELETES });
   const isSyncingCloudRef = useRef(false);
@@ -482,6 +550,48 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [supabaseClient, persistPendingDeletesLocally]
   );
 
+  const commitDirtyState = useCallback(async () => {
+    setPendingChangeCount(countDirty(dirtyRef.current));
+    try {
+      await AsyncStorage.setItem(STORAGE_KEYS.DIRTY, JSON.stringify(dirtyRef.current));
+    } catch {
+      // Ignore storage quota errors gracefully
+    }
+  }, []);
+
+  const markDirty = useCallback(
+    (table: PendingDeleteTable, ids: string[]) => {
+      if (ids.length === 0) return;
+      const stamp = Date.now();
+      for (const id of ids) {
+        dirtyRef.current[table][id] = stamp;
+      }
+      void commitDirtyState();
+    },
+    [commitDirtyState]
+  );
+
+  const clearDirtyEntries = useCallback(
+    (snapshot: DirtyStampMap) => {
+      const tables: PendingDeleteTable[] = [
+        'payment_items',
+        'card_accounts',
+        'incomes',
+        'portfolio_holdings',
+      ];
+      for (const tbl of tables) {
+        for (const [id, stamp] of Object.entries(snapshot[tbl])) {
+          // Only clear entries that were not modified again after the snapshot was taken
+          if (dirtyRef.current[tbl][id] === stamp) {
+            delete dirtyRef.current[tbl][id];
+          }
+        }
+      }
+      void commitDirtyState();
+    },
+    [commitDirtyState]
+  );
+
   const runCloudMutation = useCallback(
     async (
       task: (userId: string) => Promise<void>,
@@ -490,19 +600,27 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     ) => {
       const uid = supabaseUserRef.current?.id;
       if (!supabaseClient || !uid) return;
+      const dirtySnapshot = cloneDirtyMap(dirtyRef.current);
       setSupabaseStatus('syncing');
       try {
         await task(uid);
         setSupabaseStatus('synced');
         setSyncError(null);
         setLastSyncedAt(new Date().toISOString());
-        const hasDeletes = (Object.values(pendingDeletesRef.current) as string[][]).some(
-          (arr) => arr.length > 0
-        );
-        if (!hasDeletes && hasPendingSyncRef.current) {
-          await setPendingSyncFlag(false);
+        // If an earlier push failed, only the full save (tick) may clear dirty entries
+        if (!hasPendingSyncRef.current) {
+          clearDirtyEntries(dirtySnapshot);
         }
       } catch (err) {
+        // Keep this mutation's changes marked so the auto-save retries them
+        for (const tbl of Object.keys(dirtySnapshot) as PendingDeleteTable[]) {
+          for (const [id, stamp] of Object.entries(dirtySnapshot[tbl])) {
+            if (dirtyRef.current[tbl][id] === undefined) {
+              dirtyRef.current[tbl][id] = stamp;
+            }
+          }
+        }
+        void commitDirtyState();
         if (offlineDeletes && offlineDeletes.length > 0) {
           await queueOfflineDeletes(offlineDeletes);
         }
@@ -511,7 +629,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setSyncError(err instanceof Error ? err.message : fallbackErr);
       }
     },
-    [supabaseClient, queueOfflineDeletes, setPendingSyncFlag]
+    [supabaseClient, queueOfflineDeletes, setPendingSyncFlag, clearDirtyEntries, commitDirtyState]
   );
 
   const persistLocalModifiedAt = useCallback(async (timestampMs: number) => {
@@ -532,62 +650,82 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const persistItemsLocally = useCallback(
     async (nextItems: PaymentItem[], touchModified = true) => {
-      itemsRef.current = nextItems;
       if (touchModified) {
+        const prev = new Map(itemsRef.current.map((i) => [i.id, i]));
+        markDirty(
+          'payment_items',
+          nextItems.filter((i) => prev.get(i.id) !== i).map((i) => i.id)
+        );
         void persistLocalModifiedAt(Date.now());
       }
+      itemsRef.current = nextItems;
       try {
         await AsyncStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(nextItems));
       } catch {
         // Ignore storage quota errors gracefully
       }
     },
-    [persistLocalModifiedAt]
+    [persistLocalModifiedAt, markDirty]
   );
 
   const persistCardsLocally = useCallback(
     async (nextCards: CardAccount[], touchModified = true) => {
-      cardsRef.current = nextCards;
       if (touchModified) {
+        const prev = new Map(cardsRef.current.map((c) => [c.id, c]));
+        markDirty(
+          'card_accounts',
+          nextCards.filter((c) => prev.get(c.id) !== c).map((c) => c.id)
+        );
         void persistLocalModifiedAt(Date.now());
       }
+      cardsRef.current = nextCards;
       try {
         await AsyncStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(nextCards));
       } catch {
         // Ignore storage quota errors gracefully
       }
     },
-    [persistLocalModifiedAt]
+    [persistLocalModifiedAt, markDirty]
   );
 
   const persistIncomesLocally = useCallback(
     async (nextIncomes: IncomeItem[], touchModified = true) => {
-      incomesRef.current = nextIncomes;
       if (touchModified) {
+        const prev = new Map(incomesRef.current.map((i) => [i.id, i]));
+        markDirty(
+          'incomes',
+          nextIncomes.filter((i) => prev.get(i.id) !== i).map((i) => i.id)
+        );
         void persistLocalModifiedAt(Date.now());
       }
+      incomesRef.current = nextIncomes;
       try {
         await AsyncStorage.setItem(STORAGE_KEYS.INCOMES, JSON.stringify(nextIncomes));
       } catch {
         // Ignore storage quota errors gracefully
       }
     },
-    [persistLocalModifiedAt]
+    [persistLocalModifiedAt, markDirty]
   );
 
   const persistPortfolioLocally = useCallback(
     async (nextHoldings: PortfolioHolding[], touchModified = true) => {
-      portfolioHoldingsRef.current = nextHoldings;
       if (touchModified) {
+        const prev = new Map(portfolioHoldingsRef.current.map((h) => [h.id, h]));
+        markDirty(
+          'portfolio_holdings',
+          nextHoldings.filter((h) => prev.get(h.id) !== h).map((h) => h.id)
+        );
         void persistLocalModifiedAt(Date.now());
       }
+      portfolioHoldingsRef.current = nextHoldings;
       try {
         await AsyncStorage.setItem(STORAGE_KEYS.PORTFOLIO, JSON.stringify(nextHoldings));
       } catch {
         // Ignore storage quota errors gracefully
       }
     },
-    [persistLocalModifiedAt]
+    [persistLocalModifiedAt, markDirty]
   );
 
   const persistPortfolioLastSyncLocally = useCallback(async (isoTimestamp: string | null) => {
@@ -627,7 +765,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       try {
         await flushPendingDeletes(uid);
 
-        const forceLocalOverwrite = Boolean(overrideData);
+        const dirtySnapshot = cloneDirtyMap(dirtyRef.current);
+        const forceTables: SyncTable[] = [];
+        if (overrideData?.paymentItems) forceTables.push('payment_items');
+        if (overrideData?.cards) forceTables.push('card_accounts');
+        if (overrideData?.incomes) forceTables.push('incomes');
+        if (overrideData?.portfolioHoldings) forceTables.push('portfolio_holdings');
+
         const merged = await syncAllModulesWithSupabase(
           supabaseClient,
           uid,
@@ -637,8 +781,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             incomes: overrideData?.incomes ?? incomesRef.current,
             portfolioHoldings: overrideData?.portfolioHoldings ?? portfolioHoldingsRef.current,
           },
-          localModifiedAtRef.current,
-          forceLocalOverwrite
+          dirtyIdsOf(dirtySnapshot),
+          forceTables
         );
 
         setItems(merged.paymentItems);
@@ -650,9 +794,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           persistCardsLocally(merged.cards, false),
           persistIncomesLocally(merged.incomes, false),
           persistPortfolioLocally(merged.portfolioHoldings, false),
-          persistLocalModifiedAt(merged.effectiveTimestampMs),
+          persistLocalModifiedAt(Math.max(merged.latestTimestampMs, localModifiedAtRef.current)),
           setPendingSyncFlag(false),
         ]);
+        clearDirtyEntries(dirtySnapshot);
 
         setSupabaseStatus('synced');
         setLastSyncedAt(new Date().toISOString());
@@ -675,8 +820,73 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       persistPortfolioLocally,
       persistLocalModifiedAt,
       setPendingSyncFlag,
+      clearDirtyEntries,
     ]
   );
+
+  /**
+   * Auto-save tick: sends ONLY changed records, then does a very light check whether another
+   * device saved something newer; only then the cloud changes are pulled.
+   */
+  const runAutoSyncTick = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const uid = supabaseUserRef.current?.id;
+    if (!supabaseClient || !uid) {
+      return { ok: false, error: 'Eşitleme için önce bulut hesabına giriş yapın.' };
+    }
+    if (isSyncingCloudRef.current) {
+      return { ok: true };
+    }
+
+    isSyncingCloudRef.current = true;
+    let needsPull = false;
+    try {
+      await flushPendingDeletes(uid);
+
+      const dirtySnapshot = cloneDirtyMap(dirtyRef.current);
+      if (countDirty(dirtySnapshot) > 0) {
+        setSupabaseStatus('syncing');
+        await pushDirtyToSupabase(
+          supabaseClient,
+          uid,
+          {
+            paymentItems: itemsRef.current,
+            cards: cardsRef.current,
+            incomes: incomesRef.current,
+            portfolioHoldings: portfolioHoldingsRef.current,
+          },
+          dirtyIdsOf(dirtySnapshot)
+        );
+        clearDirtyEntries(dirtySnapshot);
+      }
+      await setPendingSyncFlag(false);
+
+      const remoteLatest = await fetchRemoteLatestStampMs(supabaseClient, uid);
+      needsPull = remoteLatest > localModifiedAtRef.current;
+
+      setSupabaseStatus('synced');
+      setSyncError(null);
+      setLastSyncedAt(new Date().toISOString());
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Otomatik kaydetme başarısız';
+      await setPendingSyncFlag(true);
+      setSupabaseStatus('error');
+      setSyncError(msg);
+      isSyncingCloudRef.current = false;
+      return { ok: false, error: msg };
+    }
+    isSyncingCloudRef.current = false;
+
+    if (needsPull) {
+      return runFullCloudSync();
+    }
+    return { ok: true };
+  }, [
+    supabaseClient,
+    flushPendingDeletes,
+    clearDirtyEntries,
+    setPendingSyncFlag,
+    runFullCloudSync,
+  ]);
 
   // Hydrate initial state from AsyncStorage
   useEffect(() => {
@@ -699,6 +909,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           rawLocalModifiedAt,
           rawGuestMode,
           rawOnboardingDone,
+          rawDirty,
         ] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.ITEMS),
           AsyncStorage.getItem(STORAGE_KEYS.CARDS),
@@ -714,6 +925,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           AsyncStorage.getItem(STORAGE_KEYS.LOCAL_MODIFIED_AT),
           AsyncStorage.getItem(STORAGE_KEYS.GUEST_MODE),
           AsyncStorage.getItem(STORAGE_KEYS.ONBOARDING_DONE),
+          AsyncStorage.getItem(STORAGE_KEYS.DIRTY),
         ]);
 
         if (cancelled) return;
@@ -881,6 +1093,33 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (rawOnboardingDone === '1') {
           setHasCompletedOnboarding(true);
         }
+
+        const restoredDirty = createEmptyDirtyMap();
+        if (rawDirty) {
+          try {
+            const parsedDirty = JSON.parse(rawDirty) as Partial<DirtyStampMap>;
+            for (const tbl of Object.keys(restoredDirty) as PendingDeleteTable[]) {
+              const part = parsedDirty[tbl];
+              if (part && typeof part === 'object') {
+                for (const [id, stamp] of Object.entries(part)) {
+                  restoredDirty[tbl][id] = Number(stamp) || Date.now();
+                }
+              }
+            }
+          } catch {
+            // Ignore malformed dirty list
+          }
+        }
+        if (rawPendingSync === '1' && countDirty(restoredDirty) === 0) {
+          // Older versions queued unsent changes without an id list: resend everything once
+          const stamp = Date.now();
+          initialItems.forEach((i) => (restoredDirty.payment_items[i.id] = stamp));
+          initialCards.forEach((c) => (restoredDirty.card_accounts[c.id] = stamp));
+          initialIncomes.forEach((i) => (restoredDirty.incomes[i.id] = stamp));
+          initialPortfolio.forEach((h) => (restoredDirty.portfolio_holdings[h.id] = stamp));
+        }
+        dirtyRef.current = restoredDirty;
+        setPendingChangeCount(countDirty(restoredDirty));
       } finally {
         if (!cancelled) {
           setIsHydrated(true);
@@ -984,7 +1223,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ) {
         return;
       }
-      void runFullCloudSync();
+      void runAutoSyncTick();
     };
 
     const appStateSub = AppState.addEventListener('change', (nextState) => {
@@ -1006,11 +1245,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
 
-    const retryTimer = setInterval(() => {
-      if (hasPendingSyncRef.current) {
-        triggerSyncIfOnline();
-      }
-    }, 30 * 1000);
+    // Auto-save: desktop browser every 15 min, apps/tablet/phone web every 1 min
+    const autoSaveTimer = setInterval(() => {
+      triggerSyncIfOnline();
+    }, getAutoSaveIntervalMs());
 
     const filter = `user_id=eq.${activeUserId}`;
     const channel = supabaseClient
@@ -1020,8 +1258,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         { event: '*', schema: 'public', table: 'payment_items', filter },
         async () => {
           try {
-            const fresh = (await fetchPaymentsFromSupabase(supabaseClient, activeUserId)).filter(
-              (x) => !pendingDeletesRef.current.payment_items.includes(x.id)
+            const fresh = mergeFreshWithDirty(
+              dirtyRef.current.payment_items,
+              (await fetchPaymentsFromSupabase(supabaseClient, activeUserId)).filter(
+                (x) => !pendingDeletesRef.current.payment_items.includes(x.id)
+              ),
+              itemsRef.current
             );
             if (!cancelled) {
               setItems(fresh);
@@ -1043,8 +1285,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         { event: '*', schema: 'public', table: 'card_accounts', filter },
         async () => {
           try {
-            const fresh = (await fetchCardsFromSupabase(supabaseClient, activeUserId)).filter(
-              (c) => !pendingDeletesRef.current.card_accounts.includes(c.id)
+            const fresh = mergeFreshWithDirty(
+              dirtyRef.current.card_accounts,
+              (await fetchCardsFromSupabase(supabaseClient, activeUserId)).filter(
+                (c) => !pendingDeletesRef.current.card_accounts.includes(c.id)
+              ),
+              cardsRef.current
             );
             if (!cancelled) {
               setCards(fresh);
@@ -1066,8 +1312,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         { event: '*', schema: 'public', table: 'incomes', filter },
         async () => {
           try {
-            const fresh = (await fetchIncomesFromSupabase(supabaseClient, activeUserId)).filter(
-              (inc) => !pendingDeletesRef.current.incomes.includes(inc.id)
+            const fresh = mergeFreshWithDirty(
+              dirtyRef.current.incomes,
+              (await fetchIncomesFromSupabase(supabaseClient, activeUserId)).filter(
+                (inc) => !pendingDeletesRef.current.incomes.includes(inc.id)
+              ),
+              incomesRef.current
             );
             if (!cancelled) {
               setIncomes(fresh);
@@ -1089,8 +1339,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         { event: '*', schema: 'public', table: 'portfolio_holdings', filter },
         async () => {
           try {
-            const fresh = (await fetchPortfolioFromSupabase(supabaseClient, activeUserId)).filter(
-              (h) => !pendingDeletesRef.current.portfolio_holdings.includes(h.id)
+            const fresh = mergeFreshWithDirty(
+              dirtyRef.current.portfolio_holdings,
+              (await fetchPortfolioFromSupabase(supabaseClient, activeUserId)).filter(
+                (h) => !pendingDeletesRef.current.portfolio_holdings.includes(h.id)
+              ),
+              portfolioHoldingsRef.current
             );
             if (!cancelled) {
               setPortfolioHoldings(fresh);
@@ -1112,7 +1366,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       cancelled = true;
       appStateSub.remove();
-      clearInterval(retryTimer);
+      clearInterval(autoSaveTimer);
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         window.removeEventListener('online', triggerSyncIfOnline);
         if (typeof document !== 'undefined') {
@@ -1126,6 +1380,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     supabaseClient,
     supabaseUser?.id,
     runFullCloudSync,
+    runAutoSyncTick,
     persistItemsLocally,
     persistCardsLocally,
     persistIncomesLocally,
@@ -2659,6 +2914,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     isEnvSupabaseConfigured,
     supabaseStatus,
     hasPendingCloudSync,
+    pendingChangeCount,
+    saveChangesNow: runAutoSyncTick,
     syncError,
     lastSyncedAt,
     lastBackupUpdatedAt,

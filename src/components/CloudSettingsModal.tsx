@@ -28,6 +28,8 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     isEnvSupabaseConfigured,
     supabaseStatus,
     hasPendingCloudSync,
+    pendingChangeCount,
+    saveChangesNow,
     syncError,
     lastSyncedAt,
     lastBackupUpdatedAt,
@@ -143,6 +145,17 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       ok: true,
       msg: 'Bulut oturumu kapatıldı. Verilerin cihazda güvenle kalmaya devam ediyor.',
     });
+  };
+
+  const handleSaveChangesNow = async () => {
+    setIsTestingCloud(true);
+    const res = await saveChangesNow();
+    setIsTestingCloud(false);
+    setCloudFeedback(
+      res.ok
+        ? { ok: true, msg: 'Bekleyen değişiklikler buluta kaydedildi!' }
+        : { ok: false, msg: res.error || 'Kaydetme başarısız.' }
+    );
   };
 
   const handleManualSync = async () => {
@@ -271,18 +284,20 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     applyImportResult(res);
   };
 
+  const hasUnsavedChanges = hasPendingCloudSync || pendingChangeCount > 0;
+
   const statusLabel = !supabaseConfig || !supabaseUser
     ? '💾 Yerel Kayıt'
-    : hasPendingCloudSync
-      ? '💾 Yerel Kayıt • 📴 Yedek Bekliyor'
-      : supabaseStatus === 'syncing'
-        ? '💾 Yerel Kayıt • 🔄 Eşitleniyor'
-        : supabaseStatus === 'error'
-          ? '💾 Yerel Kayıt • ⚠️ Hata'
-          : '💾 Yerel Kayıt • ☁️ Yedekleme Açık';
+    : supabaseStatus === 'syncing'
+      ? '🔄 Buluta kaydediliyor...'
+      : supabaseStatus === 'error'
+        ? '⚠️ Kaydedilemedi'
+        : hasUnsavedChanges
+          ? '💾 Yerel Kayıt • Buluta Kaydet'
+          : '☁️ Yedekleme Açık';
 
   const statusBg =
-    supabaseUser && hasPendingCloudSync
+    supabaseUser && hasUnsavedChanges
       ? colors.warningSoft
       : supabaseUser && supabaseStatus !== 'error'
         ? colors.successSoft
@@ -291,7 +306,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           : colors.warningSoft;
 
   const statusColor =
-    supabaseUser && hasPendingCloudSync
+    supabaseUser && hasUnsavedChanges
       ? colors.warning
       : supabaseUser && supabaseStatus !== 'error'
         ? colors.success
@@ -341,20 +356,24 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
                 ☁️ Bulut Eşitleme (PC ↔ Android ↔ iOS)
               </Text>
-              <View style={[styles.statusTag, { backgroundColor: statusBg }]}>
+              <Pressable
+                disabled={!hasUnsavedChanges || isTestingCloud}
+                onPress={() => void handleSaveChangesNow()}
+                style={[styles.statusTag, { backgroundColor: statusBg }]}
+              >
                 <Text style={[styles.statusTagText, { color: statusColor }]}>
                   {statusLabel}
                 </Text>
-              </View>
+              </Pressable>
             </View>
 
             <Text style={[styles.helperText, { color: colors.textMuted }]}>
               Verilerin yalnızca kendi hesabınla (auth.uid) şifreli oturum üzerinden tüm 4 modülde eşlenir; linki başkası açsa bile verini göremez.
             </Text>
 
-            {hasPendingCloudSync && supabaseUser && (
+            {hasUnsavedChanges && supabaseUser && (
               <Text style={[styles.metaLine, { color: colors.warning }]}>
-                📴 Çevrimdışı yaptığın değişiklikler cihazda güvenle bekliyor; internet bağlanınca otomatik eşitlenir veya aşağıdan &quot;Tümünü Şimdi Eşitle&quot;ye basabilirsin.
+                💾 Yerelde henüz buluta gönderilmemiş değişiklik var. Rozete dokunarak hemen kaydedebilirsin; dokunmazsan otomatik zamanlayıcı (masaüstü tarayıcıda 15 dk, mobil uygulama ve telefon/tablette 1 dk) yalnızca değişen kayıtları otomatik kaydeder.
               </Text>
             )}
 

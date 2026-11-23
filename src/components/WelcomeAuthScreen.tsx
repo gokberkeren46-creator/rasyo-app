@@ -72,9 +72,9 @@ export const ONBOARDING_GUIDE_STEPS: GuideStepItem[] = [
     title: 'Yedekleme Açık & Çoklu Cihaz Eşitleme',
     subtitle: 'Hesabınla giriş yaptığında tüm cihazların en güncel yedeği baz alarak çalışır.',
     bullets: [
-      'Giriş yaptığında durum "💾 Yerel Kayıt • ☁️ Yedekleme Açık" olur ve ekran doğrudan buluttaki son yedeğinden açılır.',
-      'Telefon, tablet veya bilgisayardan hangisinde en son işlem/yükleme yaptıysan (örn. 19:28 yerine 19:38 yedeği) sistem otomatik olarak onu baz alır.',
-      'İstersen kayıt olmadan "🚀 Hesapsız Giriş" ile sadece cihaz hafızasında (💾 Yerel Kayıt) uygulamayı hemen deneyebilirsin.',
+      'Giriş yaptığında tüm verilerin eşitlenmişse durum doğrudan "☁️ Yedekleme Açık" olarak görünür.',
+      'Yeni bir kart veya ödeme eklediğinde gönderim sırasında "🔄 Buluta kaydediliyor...", bekleyen bir değişiklik varsa "💾 Yerel Kayıt • Buluta Kaydet" yazar (dokunarak anında kaydedebilirsin).',
+      'Kaydedilmeyen değişiklikler masaüstü tarayıcıda 15 dakikada bir, mobil uygulama ve telefon/tabletlerde ise 1 dakikada bir otomatik kontrol edilip yalnızca değişen kayıtlar buluta kaydedilir.',
     ],
     accent: '#7C3AED',
   },
@@ -654,7 +654,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
               </Text>
               <Text style={[styles.modalSub, { color: colors.textMuted }]}>
                 {supabaseUser
-                  ? '💾 Yerel Kayıt • ☁️ Yedekleme Açık'
+                  ? '☁️ Yedekleme Açık'
                   : isGuestMode
                     ? '💾 Yerel Kayıt (Hesapsız Deneme Modu)'
                     : 'Finansal Tablo Hızlı Başlangıç Rehberi'}

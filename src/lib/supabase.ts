@@ -707,6 +707,9 @@ export function getMaxAllModulesTimestampMs(data: AllModulesData): number {
   );
 }
 
+export type SyncTable = 'payment_items' | 'card_accounts' | 'incomes' | 'portfolio_holdings';
+export type DirtyIdMap = Record<SyncTable, string[]>;
+
 async function replaceRemoteTableWithLocalSnapshot<T extends SyncableRecord>(
   client: SupabaseClient,
   table: string,
@@ -731,46 +734,167 @@ async function replaceRemoteTableWithLocalSnapshot<T extends SyncableRecord>(
 
   if (localList.length > 0) {
     const rows = localList.map((item) => toRow(item, userId));
-    const { error } = await client
-      .from(table)
-      .upsert(rows, { onConflict: 'user_id,id' });
+    const { error } = await client.from(table).upsert(rows, { onConflict: 'user_id,id' });
     if (error) throw new Error(error.message);
   }
 
   return localList;
 }
 
-function areAllUntouchedDefaultCards(cards: CardAccount[]): boolean {
-  return (
-    cards.length > 0 &&
-    cards.every(
-      (c) =>
-        c.id.startsWith('card_default_') &&
-        !c.updatedAt &&
-        !c.cardNumber &&
-        !c.iban &&
-        !c.cvv &&
-        !c.cardHolderName
-    )
-  );
-}
-
-export interface SyncModulesResult extends AllModulesData {
-  winner: 'remote' | 'local';
-  effectiveTimestampMs: number;
+async function upsertSubset<T extends SyncableRecord>(
+  client: SupabaseClient,
+  table: string,
+  userId: string,
+  list: T[],
+  ids: Set<string>,
+  toRow: (item: T, uid: string) => Record<string, unknown>
+): Promise<number> {
+  const subset = list.filter((item) => ids.has(item.id));
+  if (subset.length === 0) return 0;
+  const { error } = await client
+    .from(table)
+    .upsert(
+      subset.map((item) => toRow(item, userId)),
+      { onConflict: 'user_id,id' }
+    );
+  if (error) throw new Error(error.message);
+  return subset.length;
 }
 
 /**
- * Compares the latest modification timestamp across the entire cloud backup vs this device's
- * local snapshot. Whichever side was modified most recently (e.g. Device A at 19:28 vs Device B
- * at 19:38) becomes the single authoritative snapshot across all 4 modules.
+ * Sends ONLY the records that changed locally (dirty ids) to the cloud.
+ */
+export async function pushDirtyToSupabase(
+  client: SupabaseClient,
+  userId: string,
+  data: AllModulesData,
+  dirty: DirtyIdMap
+): Promise<number> {
+  const counts = await Promise.all([
+    upsertSubset(
+      client,
+      'payment_items',
+      userId,
+      data.paymentItems,
+      new Set(dirty.payment_items),
+      mapPaymentItemToRow
+    ),
+    upsertSubset(
+      client,
+      'card_accounts',
+      userId,
+      data.cards,
+      new Set(dirty.card_accounts),
+      mapCardAccountToRow
+    ),
+    upsertSubset(
+      client,
+      'incomes',
+      userId,
+      data.incomes,
+      new Set(dirty.incomes),
+      mapIncomeItemToRow
+    ),
+    upsertSubset(
+      client,
+      'portfolio_holdings',
+      userId,
+      data.portfolioHoldings,
+      new Set(dirty.portfolio_holdings),
+      mapPortfolioHoldingToRow
+    ),
+  ]);
+  return counts.reduce((a, b) => a + b, 0);
+}
+
+/**
+ * Very light query: latest updated_at across all 4 tables (no row data is downloaded).
+ */
+export async function fetchRemoteLatestStampMs(
+  client: SupabaseClient,
+  userId: string
+): Promise<number> {
+  const tables: SyncTable[] = ['payment_items', 'card_accounts', 'incomes', 'portfolio_holdings'];
+  const stamps = await Promise.all(
+    tables.map(async (table) => {
+      const { data, error } = await client
+        .from(table)
+        .select('updated_at')
+        .eq('user_id', userId)
+        .order('updated_at', { ascending: false })
+        .limit(1);
+      if (error) throw new Error(error.message);
+      const raw = (data as { updated_at?: string }[] | null)?.[0]?.updated_at;
+      const ms = raw ? Date.parse(raw) : 0;
+      return Number.isFinite(ms) ? ms : 0;
+    })
+  );
+  return Math.max(0, ...stamps);
+}
+
+async function mergeTableRecordLevel<T extends SyncableRecord>(
+  client: SupabaseClient,
+  table: string,
+  userId: string,
+  remoteList: T[],
+  localList: T[],
+  dirtyIds: Set<string>,
+  toRow: (item: T, uid: string) => Record<string, unknown>,
+  pushAllLocal: boolean
+): Promise<T[]> {
+  const merged = new Map<string, T>();
+  for (const remote of remoteList) {
+    merged.set(remote.id, remote);
+  }
+
+  const toPush: T[] = [];
+  for (const local of localList) {
+    const remote = merged.get(local.id);
+    const isDirty = pushAllLocal || dirtyIds.has(local.id);
+    if (!remote) {
+      // Not in cloud: new local record (dirty) is kept & pushed; otherwise it was deleted elsewhere.
+      if (isDirty) {
+        merged.set(local.id, local);
+        toPush.push(local);
+      }
+      continue;
+    }
+    if (isDirty && getRecordTimestampMs(local) >= getRecordTimestampMs(remote)) {
+      merged.set(local.id, local);
+      toPush.push(local);
+    }
+  }
+
+  if (toPush.length > 0) {
+    const { error } = await client
+      .from(table)
+      .upsert(
+        toPush.map((item) => toRow(item, userId)),
+        { onConflict: 'user_id,id' }
+      );
+    if (error) throw new Error(error.message);
+  }
+
+  return Array.from(merged.values());
+}
+
+export interface SyncModulesResult extends AllModulesData {
+  latestTimestampMs: number;
+}
+
+/**
+ * Record-level two-way sync:
+ * - Same record changed on two devices -> the latest update wins.
+ * - Different records changed on different devices -> all are kept.
+ * - Records missing from the cloud and not changed locally were deleted elsewhere -> dropped.
+ * - forceTables (JSON import / sample data) replace the cloud table with the local list.
  */
 export async function syncAllModulesWithSupabase(
   client: SupabaseClient,
   userId: string,
   localData: AllModulesData,
-  localModifiedAtMs = 0,
-  forceLocalOverwrite = false
+  dirty: DirtyIdMap,
+  forceTables: SyncTable[] = []
 ): Promise<SyncModulesResult> {
   const [remotePayments, remoteCards, remoteIncomes, remotePortfolio] = await Promise.all([
     fetchPaymentsFromSupabase(client, userId),
@@ -779,96 +903,92 @@ export async function syncAllModulesWithSupabase(
     fetchPortfolioFromSupabase(client, userId),
   ]);
 
-  const remoteData: AllModulesData = {
-    paymentItems: remotePayments,
-    cards: remoteCards,
-    incomes: remoteIncomes,
-    portfolioHoldings: remotePortfolio,
-  };
-
   const hasRemoteData =
     remotePayments.length > 0 ||
     remoteCards.length > 0 ||
     remoteIncomes.length > 0 ||
     remotePortfolio.length > 0;
-
-  const effectiveLocalCards =
-    remoteCards.length > 0 && areAllUntouchedDefaultCards(localData.cards)
-      ? []
-      : localData.cards;
-
-  const cleanLocalData: AllModulesData = {
-    paymentItems: localData.paymentItems,
-    cards: effectiveLocalCards,
-    incomes: localData.incomes,
-    portfolioHoldings: localData.portfolioHoldings,
-  };
-
-  const hasLocalData =
-    cleanLocalData.paymentItems.length > 0 ||
-    cleanLocalData.cards.length > 0 ||
-    cleanLocalData.incomes.length > 0 ||
-    cleanLocalData.portfolioHoldings.length > 0;
-
-  const remoteMaxMs = getMaxAllModulesTimestampMs(remoteData);
-  const localRecordsMaxMs = getMaxAllModulesTimestampMs(cleanLocalData);
-  const effectiveLocalMs =
-    localModifiedAtMs > 0 ? Math.max(localModifiedAtMs, localRecordsMaxMs) : 0;
-
-  const shouldUseLocalSnapshot =
-    forceLocalOverwrite ||
-    (!hasRemoteData && hasLocalData) ||
-    (effectiveLocalMs > 0 && effectiveLocalMs > remoteMaxMs);
-
-  if (!shouldUseLocalSnapshot) {
-    return {
-      ...remoteData,
-      winner: 'remote',
-      effectiveTimestampMs: remoteMaxMs,
-    };
-  }
+  const pushAllLocal = !hasRemoteData;
 
   const [paymentItems, cards, incomes, portfolioHoldings] = await Promise.all([
-    replaceRemoteTableWithLocalSnapshot(
-      client,
-      'payment_items',
-      userId,
-      remotePayments,
-      cleanLocalData.paymentItems,
-      mapPaymentItemToRow
-    ),
-    replaceRemoteTableWithLocalSnapshot(
-      client,
-      'card_accounts',
-      userId,
-      remoteCards,
-      cleanLocalData.cards,
-      mapCardAccountToRow
-    ),
-    replaceRemoteTableWithLocalSnapshot(
-      client,
-      'incomes',
-      userId,
-      remoteIncomes,
-      cleanLocalData.incomes,
-      mapIncomeItemToRow
-    ),
-    replaceRemoteTableWithLocalSnapshot(
-      client,
-      'portfolio_holdings',
-      userId,
-      remotePortfolio,
-      cleanLocalData.portfolioHoldings,
-      mapPortfolioHoldingToRow
-    ),
+    forceTables.includes('payment_items')
+      ? replaceRemoteTableWithLocalSnapshot(
+          client,
+          'payment_items',
+          userId,
+          remotePayments,
+          localData.paymentItems,
+          mapPaymentItemToRow
+        )
+      : mergeTableRecordLevel(
+          client,
+          'payment_items',
+          userId,
+          remotePayments,
+          localData.paymentItems,
+          new Set(dirty.payment_items),
+          mapPaymentItemToRow,
+          pushAllLocal
+        ),
+    forceTables.includes('card_accounts')
+      ? replaceRemoteTableWithLocalSnapshot(
+          client,
+          'card_accounts',
+          userId,
+          remoteCards,
+          localData.cards,
+          mapCardAccountToRow
+        )
+      : mergeTableRecordLevel(
+          client,
+          'card_accounts',
+          userId,
+          remoteCards,
+          localData.cards,
+          new Set(dirty.card_accounts),
+          mapCardAccountToRow,
+          pushAllLocal
+        ),
+    forceTables.includes('incomes')
+      ? replaceRemoteTableWithLocalSnapshot(
+          client,
+          'incomes',
+          userId,
+          remoteIncomes,
+          localData.incomes,
+          mapIncomeItemToRow
+        )
+      : mergeTableRecordLevel(
+          client,
+          'incomes',
+          userId,
+          remoteIncomes,
+          localData.incomes,
+          new Set(dirty.incomes),
+          mapIncomeItemToRow,
+          pushAllLocal
+        ),
+    forceTables.includes('portfolio_holdings')
+      ? replaceRemoteTableWithLocalSnapshot(
+          client,
+          'portfolio_holdings',
+          userId,
+          remotePortfolio,
+          localData.portfolioHoldings,
+          mapPortfolioHoldingToRow
+        )
+      : mergeTableRecordLevel(
+          client,
+          'portfolio_holdings',
+          userId,
+          remotePortfolio,
+          localData.portfolioHoldings,
+          new Set(dirty.portfolio_holdings),
+          mapPortfolioHoldingToRow,
+          pushAllLocal
+        ),
   ]);
 
-  return {
-    paymentItems,
-    cards,
-    incomes,
-    portfolioHoldings,
-    winner: 'local',
-    effectiveTimestampMs: Math.max(effectiveLocalMs, localRecordsMaxMs, Date.now()),
-  };
+  const result: AllModulesData = { paymentItems, cards, incomes, portfolioHoldings };
+  return { ...result, latestTimestampMs: getMaxAllModulesTimestampMs(result) };
 }

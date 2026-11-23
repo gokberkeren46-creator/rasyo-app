@@ -40,6 +40,8 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     supabaseUser,
     supabaseStatus,
     hasPendingCloudSync,
+    pendingChangeCount,
+    saveChangesNow,
     monthlySummary,
     portfolioSummary,
     pinCode,
@@ -56,41 +58,52 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
         shortLabel: '💾 Yerel Kayıt',
         dot: colors.warning,
         bg: colors.warningSoft,
+        saveOnTap: false,
       };
     }
-    if (hasPendingCloudSync) {
+    if (supabaseStatus === 'syncing') {
       return {
-        label: '💾 Yerel Kayıt • 📴 Yedek Bekliyor',
-        shortLabel: '💾 Yerel • 📴 Bekliyor',
+        label: '🔄 Buluta kaydediliyor...',
+        shortLabel: '🔄 Kaydediliyor...',
+        dot: colors.accent,
+        bg: colors.accentSoft,
+        saveOnTap: false,
+      };
+    }
+    if (supabaseStatus === 'error') {
+      return {
+        label: '⚠️ Kaydedilemedi • Tekrar Dene',
+        shortLabel: '⚠️ Tekrar Dene',
+        dot: colors.danger,
+        bg: colors.dangerSoft,
+        saveOnTap: true,
+      };
+    }
+    if (hasPendingCloudSync || pendingChangeCount > 0) {
+      return {
+        label: '💾 Yerel Kayıt • Buluta Kaydet',
+        shortLabel: '💾 Buluta Kaydet',
         dot: colors.warning,
         bg: colors.warningSoft,
+        saveOnTap: true,
       };
     }
-    switch (supabaseStatus) {
-      case 'syncing':
-        return {
-          label: '💾 Yerel Kayıt • 🔄 Eşitleniyor...',
-          shortLabel: '💾 Yerel • 🔄 Eşitleniyor',
-          dot: colors.accent,
-          bg: colors.accentSoft,
-        };
-      case 'error':
-        return {
-          label: '💾 Yerel Kayıt • ⚠️ Yedek Hatası',
-          shortLabel: '💾 Yerel • ⚠️ Hata',
-          dot: colors.danger,
-          bg: colors.dangerSoft,
-        };
-      case 'synced':
-      default:
-        return {
-          label: '💾 Yerel Kayıt • ☁️ Yedekleme Açık',
-          shortLabel: '💾 Yerel Kayıt • Yedekleme Açık',
-          dot: colors.success,
-          bg: colors.successSoft,
-        };
-    }
+    return {
+      label: '☁️ Yedekleme Açık',
+      shortLabel: '☁️ Yedekleme Açık',
+      dot: colors.success,
+      bg: colors.successSoft,
+      saveOnTap: false,
+    };
   })();
+
+  const handleSyncPillPress = () => {
+    if (syncMeta.saveOnTap) {
+      void saveChangesNow();
+    } else {
+      onOpenSettingsModal();
+    }
+  };
 
   const topInset =
     Platform.OS === 'web'
@@ -213,7 +226,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 
           <View style={styles.sidebarFooter}>
             <Pressable
-              onPress={onOpenSettingsModal}
+              onPress={handleSyncPillPress}
               style={({ pressed }) => [
                 styles.syncPill,
                 {
@@ -224,7 +237,12 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             >
               <View style={[styles.syncDot, { backgroundColor: syncMeta.dot }]} />
               <Text style={[styles.syncText, { color: colors.text }]}>{syncMeta.label}</Text>
-              <Text style={[styles.syncGear, { color: colors.textMuted }]}>⚙️</Text>
+              <Pressable
+                onPress={onOpenSettingsModal}
+                hitSlop={8}
+              >
+                <Text style={[styles.syncGear, { color: colors.textMuted }]}>⚙️</Text>
+              </Pressable>
             </Pressable>
 
             <View style={styles.footerRow}>
@@ -325,7 +343,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 
         <View style={styles.mobileHeaderActions}>
           <Pressable
-            onPress={onOpenSettingsModal}
+            onPress={handleSyncPillPress}
             style={[
               styles.mobileSyncChip,
               { backgroundColor: syncMeta.bg, borderWidth: 1, borderColor: colors.glassBorder },
@@ -335,6 +353,16 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             <Text style={[styles.mobileSyncText, { color: colors.text }]}>
               {syncMeta.shortLabel}
             </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenSettingsModal}
+            style={[
+              styles.iconCircleBtn,
+              { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
+            ]}
+          >
+            <Text style={styles.iconBtnEmoji}>⚙️</Text>
           </Pressable>
 
           <Pressable
