@@ -318,7 +318,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
                   },
                 ]}
               >
-                📑 Eski Nesil (Sheets)
+                📊 Matris Tablo
               </Text>
             </Pressable>
           </View>

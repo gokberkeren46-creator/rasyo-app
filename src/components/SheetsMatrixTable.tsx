@@ -7,7 +7,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { getAccountKindPalette, ThemeColors } from '../theme/colors';
+import { useFinance } from '../context/FinanceContext';
+import { getAccountKindPalette, getLiquidGlassStyle, ThemeColors } from '../theme/colors';
 import { PaymentItem } from '../types/finance';
 import {
   addMonths,
@@ -15,6 +16,7 @@ import {
   formatMonthLabel,
   getItemMonthSnapshot,
 } from '../utils/installmentMath';
+import { BankLogo, resolveCardBranding } from './BankBrandLogos';
 import { MatrixCellModal } from './MatrixCellModal';
 
 interface SheetsMatrixTableProps {
@@ -31,8 +33,7 @@ interface SheetsMatrixTableProps {
 type ColumnFilter = 'all' | 'cards' | 'loans' | 'active';
 
 const ROW_HEIGHTS = {
-  header: 74,
-  due: 46,
+  header: 82,
   body: 54,
   footer: 52,
 };
@@ -52,12 +53,16 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
   onDeleteItem,
   onOpenAddModal,
 }) => {
+  const { cards } = useFinance();
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
+  const isMobile = width < 768;
 
   const [columnFilter, setColumnFilter] = useState<ColumnFilter>('all');
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [fitToScreen, setFitToScreen] = useState<boolean>(isWide);
+  const [mobileLayout, setMobileLayout] = useState<'cards' | 'grid'>('cards');
+  const [onlyActiveMonths, setOnlyActiveMonths] = useState<boolean>(false);
   const [extraMonthsCount, setExtraMonthsCount] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [activeCell, setActiveCell] = useState<{
@@ -80,15 +85,15 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
   }, [visibleItems, selectedMonth]);
 
   const counts = useMemo(() => {
-    let cards = 0;
-    let loans = 0;
-    let active = 0;
+    let cardCount = 0;
+    let loanCount = 0;
+    let activeCount = 0;
     for (const item of visibleItems) {
-      if (item.isLoan) loans += 1;
-      else cards += 1;
-      if ((columnRemainingMap.get(item.id) ?? 0) > 0) active += 1;
+      if (item.isLoan) loanCount += 1;
+      else cardCount += 1;
+      if ((columnRemainingMap.get(item.id) ?? 0) > 0) activeCount += 1;
     }
-    return { all: visibleItems.length, cards, loans, active };
+    return { all: visibleItems.length, cards: cardCount, loans: loanCount, active: activeCount };
   }, [visibleItems, columnRemainingMap]);
 
   const sortedVisibleItems = useMemo(() => {
@@ -113,9 +118,9 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
 
   const matrixMonths = useMemo(() => {
     const monthSet = new Set<string>();
-    const totalBaseMonths = 10 + extraMonthsCount;
+    const totalBaseMonths = 8 + extraMonthsCount;
     for (let i = 0; i < totalBaseMonths; i += 1) {
-      monthSet.add(addMonths('2026-11', i));
+      monthSet.add(addMonths(selectedMonth, i));
     }
 
     for (const item of visibleItems) {
@@ -136,7 +141,32 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
     }
 
     return Array.from(monthSet).sort();
-  }, [visibleItems, extraMonthsCount]);
+  }, [visibleItems, selectedMonth, extraMonthsCount]);
+
+  const monthRows = useMemo(() => {
+    return matrixMonths.map((monthKey) => {
+      const isSelectedRow = monthKey === selectedMonth;
+      let rowTotal = 0;
+      let rowRemaining = 0;
+
+      const cells = filteredItems.map((item) => {
+        const snap = getItemMonthSnapshot(item, monthKey);
+        const amt = snap.isActiveInTargetMonth ? snap.amountInTargetMonth : 0;
+        rowTotal += amt;
+        if (!snap.isPaidInTargetMonth) {
+          rowRemaining += amt;
+        }
+        return { item, snap, amt };
+      });
+
+      return { monthKey, isSelectedRow, cells, rowTotal, rowRemaining };
+    });
+  }, [matrixMonths, selectedMonth, filteredItems]);
+
+  const displayedRows = useMemo(() => {
+    if (!onlyActiveMonths) return monthRows;
+    return monthRows.filter((r) => r.rowTotal > 0 || r.isSelectedRow);
+  }, [monthRows, onlyActiveMonths]);
 
   const overallPortfolioDebt = useMemo(() => {
     let sum = 0;
@@ -163,12 +193,13 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
 
   const filterOptions: { key: ColumnFilter; label: string }[] = [
     { key: 'all', label: `Tümü (${counts.all})` },
-    { key: 'cards', label: `💳 Kartlar (${counts.cards})` },
-    { key: 'loans', label: `🏦 Krediler (${counts.loans})` },
-    { key: 'active', label: `🔥 Aktif Borçlular (${counts.active})` },
+    { key: 'cards', label: `Kartlar (${counts.cards})` },
+    { key: 'loans', label: `Krediler (${counts.loans})` },
+    { key: 'active', label: `Aktif (${counts.active})` },
   ];
 
-  const isAutoFit = isWide && fitToScreen;
+  const useMobileCards = isMobile && mobileLayout === 'cards';
+  const isAutoFit = !isMobile && isWide && fitToScreen;
 
   const toggleCardSelection = (id: string) => {
     setSelectedCardIds((prev) =>
@@ -184,7 +215,7 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
 
   const renderColumnsGrid = () => (
     <View style={isAutoFit ? styles.autoFitGrid : undefined}>
-      {/* Header Row */}
+      {/* Clean Neutral Column Headers */}
       <View
         style={[
           styles.row,
@@ -197,58 +228,43 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
         {filteredItems.map((item) => {
           const isLoan = Boolean(item.isLoan);
           const palette = isLoan ? loanPalette : cardPalette;
-          const headerText = item.statementDay
-            ? `${item.title} (${item.statementDay})`
-            : item.title;
+          const branding = resolveCardBranding(item.cardName || item.title, cards);
           const isConfirming = confirmDeleteId === item.id;
 
           return (
             <View
               key={item.id}
               style={[
-                isAutoFit ? styles.dataCellFit : styles.dataCell,
+                isAutoFit ? styles.headerCellFit : styles.headerCell,
                 {
                   height: ROW_HEIGHTS.header,
-                  backgroundColor: palette.headerBg,
-                  borderTopWidth: 4,
+                  backgroundColor: colors.surfaceElevated,
+                  borderTopWidth: 3,
                   borderTopColor: palette.accent,
                   borderRightColor: colors.border,
                 },
               ]}
             >
-              <Pressable
-                onPress={() => onEditItem(item)}
-                style={styles.headerPressArea}
-              >
-                <Text
-                  style={[
-                    isAutoFit ? styles.headerTitleFit : styles.headerTitle,
-                    { color: palette.headerText },
-                  ]}
-                  numberOfLines={2}
+              <View style={styles.headerTopLine}>
+                <Pressable
+                  onPress={() => onEditItem(item)}
+                  style={styles.headerBrandBtn}
                 >
-                  {headerText}
-                </Text>
-              </Pressable>
-
-              <View style={styles.headerMetaRow}>
-                <View
-                  style={[
-                    styles.kindBadge,
-                    {
-                      backgroundColor: palette.badgeBg,
-                    },
-                  ]}
-                >
+                  <BankLogo
+                    bankKey={branding.bankKey}
+                    customLogoDomain={branding.customLogoDomain}
+                    size={22}
+                  />
                   <Text
                     style={[
-                      styles.kindBadgeText,
-                      { color: palette.badgeText },
+                      isAutoFit ? styles.headerTitleFit : styles.headerTitle,
+                      { color: colors.text },
                     ]}
+                    numberOfLines={1}
                   >
-                    {isLoan ? '🏦 KRD' : `💳 K:${item.statementDay ?? '-'}`}
+                    {item.title}
                   </Text>
-                </View>
+                </Pressable>
 
                 {isConfirming ? (
                   <Pressable
@@ -264,19 +280,39 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
                   <Pressable
                     onPress={() => setConfirmDeleteId(item.id)}
                     accessibilityLabel={`${item.title} sil`}
-                    style={[
+                    style={({ pressed }) => [
                       styles.headerDeleteIcon,
                       {
-                        backgroundColor: isLoan
-                          ? 'rgba(239, 68, 68, 0.22)'
-                          : colors.dangerSoft,
+                        backgroundColor: pressed ? colors.dangerSoft : 'transparent',
                       },
                     ]}
                   >
-                    <Text style={styles.headerDeleteEmoji}>🗑️</Text>
+                    <Text style={[styles.headerDeleteText, { color: colors.textMuted }]}>✕</Text>
                   </Pressable>
                 )}
               </View>
+
+              <Pressable
+                onPress={() => onEditItem(item)}
+                style={styles.headerSubRow}
+              >
+                <View
+                  style={[
+                    styles.kindPill,
+                    { backgroundColor: palette.pillSoftBg },
+                  ]}
+                >
+                  <Text
+                    style={[styles.kindPillText, { color: palette.accent }]}
+                    numberOfLines={1}
+                  >
+                    {isLoan ? 'Kredi' : `Kart • K:${item.statementDay ?? '-'}`}
+                  </Text>
+                </View>
+                <Text style={[styles.dueSubText, { color: colors.textMuted }]} numberOfLines={1}>
+                  {item.dueDay}. gün
+                </Text>
+              </Pressable>
             </View>
           );
         })}
@@ -286,7 +322,9 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
             isAutoFit ? styles.totalColCellFit : styles.totalColCell,
             {
               height: ROW_HEIGHTS.header,
-              backgroundColor: colors.primarySoft,
+              backgroundColor: colors.surfaceElevated,
+              borderTopWidth: 3,
+              borderTopColor: colors.primary,
             },
           ]}
         >
@@ -298,81 +336,15 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
           >
             TOPLAM
           </Text>
-        </View>
-      </View>
-
-      {/* Row 2: Due Day Row */}
-      <View
-        style={[
-          styles.row,
-          {
-            height: ROW_HEIGHTS.due,
-            borderBottomColor: colors.borderStrong,
-            backgroundColor: colors.surfaceMuted,
-          },
-        ]}
-      >
-        {filteredItems.map((item) => {
-          const palette = item.isLoan ? loanPalette : cardPalette;
-          return (
-            <View
-              key={item.id}
-              style={[
-                isAutoFit ? styles.dataCellFit : styles.dataCell,
-                {
-                  height: ROW_HEIGHTS.due,
-                  borderRightColor: colors.border,
-                  backgroundColor: palette.columnTint,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  isAutoFit ? styles.dueCellTextFit : styles.dueCellText,
-                  { color: colors.textSecondary },
-                ]}
-                numberOfLines={2}
-              >
-                {isAutoFit ? `${item.dueDay}. gün` : item.dueNote || `Ayın ${item.dueDay}'i`}
-              </Text>
-            </View>
-          );
-        })}
-
-        <View
-          style={[
-            isAutoFit ? styles.totalColCellFit : styles.totalColCell,
-            { height: ROW_HEIGHTS.due },
-          ]}
-        >
-          <Text
-            style={[
-              isAutoFit ? styles.dueLabelFit : styles.dueLabel,
-              { color: colors.accent },
-            ]}
-          >
-            {isAutoFit
-              ? `${formatCompactMoney(filteredRemainingDebt)} ₺`
-              : formatCurrency(filteredRemainingDebt)}
-          </Text>
+          <Text style={[styles.dueSubText, { color: colors.textMuted }]}>Aylık Yük</Text>
         </View>
       </View>
 
       {/* Month Rows */}
-      {matrixMonths.map((monthKey) => {
-        const isSelectedRow = monthKey === selectedMonth;
-        let rowTotal = 0;
-        let rowRemaining = 0;
-
-        const cells = filteredItems.map((item) => {
-          const snap = getItemMonthSnapshot(item, monthKey);
-          const amt = snap.isActiveInTargetMonth ? snap.amountInTargetMonth : 0;
-          rowTotal += amt;
-          if (!snap.isPaidInTargetMonth) {
-            rowRemaining += amt;
-          }
-          return { item, snap, amt };
-        });
+      {displayedRows.map(({ monthKey, isSelectedRow, cells, rowTotal, rowRemaining }, idx) => {
+        const zebraBg =
+          idx % 2 === 1 ? colors.surfaceMuted : 'transparent';
+        const rowBg = isSelectedRow ? colors.primarySoft : zebraBg;
 
         return (
           <View
@@ -382,15 +354,13 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
               {
                 height: ROW_HEIGHTS.body,
                 borderBottomColor: colors.border,
-                backgroundColor: isSelectedRow ? colors.primarySoft : 'transparent',
+                backgroundColor: rowBg,
               },
             ]}
           >
             {cells.map(({ item, snap, amt }) => {
               const hasAmount = amt > 0;
               const isPaid = hasAmount && snap.isPaidInTargetMonth;
-              const palette = item.isLoan ? loanPalette : cardPalette;
-              const cellBg = isPaid ? colors.successSoft : palette.columnTint;
 
               if (!hasAmount) {
                 return (
@@ -403,25 +373,11 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
                       {
                         height: ROW_HEIGHTS.body,
                         borderRightColor: colors.border,
-                        backgroundColor: pressed ? colors.primarySoft : cellBg,
+                        backgroundColor: pressed ? colors.primarySoft : 'transparent',
                       },
                     ]}
                   >
-                    <View
-                      style={[
-                        isAutoFit ? styles.emptyAddPillFit : styles.emptyAddPill,
-                        { borderColor: colors.borderStrong },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          isAutoFit ? styles.emptyAddTextFit : styles.emptyAddText,
-                          { color: colors.textMuted },
-                        ]}
-                      >
-                        {isAutoFit ? '+' : '+ Ekle'}
-                      </Text>
-                    </View>
+                    <Text style={[styles.ghostAddText, { color: colors.textMuted }]}>+</Text>
                   </Pressable>
                 );
               }
@@ -430,56 +386,65 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
                 <View
                   key={item.id}
                   style={[
-                    isAutoFit ? styles.dataCellFilledFit : styles.dataCellFilled,
+                    isAutoFit ? styles.dataCellFit : styles.dataCell,
                     {
                       height: ROW_HEIGHTS.body,
                       borderRightColor: colors.border,
-                      backgroundColor: cellBg,
                     },
                   ]}
                 >
-                  <Pressable
-                    onPress={() => setActiveCell({ itemId: item.id, monthKey })}
-                    style={({ pressed }) => [
-                      styles.cellAmountBtn,
-                      { opacity: pressed ? 0.72 : 1 },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        isAutoFit ? styles.amountCellTextFit : styles.amountCellText,
-                        {
-                          color: isPaid ? colors.success : colors.text,
-                          textDecorationLine: isPaid ? 'line-through' : 'none',
-                        },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {isAutoFit ? formatCompactMoney(amt) : formatCurrency(amt)}
-                    </Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => void onToggleMonthPaid(item.id, monthKey)}
-                    accessibilityLabel={`${item.title} ${formatMonthLabel(monthKey)} ödendi`}
-                    style={({ pressed }) => [
-                      isAutoFit ? styles.cellPaidBtnFit : styles.cellPaidBtn,
+                  <View
+                    style={[
+                      isAutoFit ? styles.filledCapsuleFit : styles.filledCapsule,
                       {
-                        backgroundColor: isPaid ? colors.success : colors.surfaceElevated,
-                        borderColor: isPaid ? colors.success : colors.borderStrong,
-                        opacity: pressed ? 0.8 : 1,
+                        backgroundColor: isPaid ? colors.successSoft : colors.surfaceElevated,
+                        borderColor: isPaid ? colors.success : colors.border,
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.cellPaidBtnText,
-                        { color: isPaid ? '#FFFFFF' : colors.textMuted },
+                    <Pressable
+                      onPress={() => setActiveCell({ itemId: item.id, monthKey })}
+                      style={({ pressed }) => [
+                        styles.cellAmountBtn,
+                        { opacity: pressed ? 0.7 : 1 },
                       ]}
                     >
-                      {isPaid ? '✓' : '○'}
-                    </Text>
-                  </Pressable>
+                      <Text
+                        style={[
+                          isAutoFit ? styles.amountCellTextFit : styles.amountCellText,
+                          {
+                            color: isPaid ? colors.success : colors.text,
+                            textDecorationLine: isPaid ? 'line-through' : 'none',
+                          },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {isAutoFit ? `${formatCompactMoney(amt)} ₺` : formatCurrency(amt)}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => void onToggleMonthPaid(item.id, monthKey)}
+                      accessibilityLabel={`${item.title} ${formatMonthLabel(monthKey)} ödendi`}
+                      style={({ pressed }) => [
+                        isAutoFit ? styles.cellPaidCircleFit : styles.cellPaidCircle,
+                        {
+                          backgroundColor: isPaid ? colors.success : colors.surface,
+                          borderColor: isPaid ? colors.success : colors.borderStrong,
+                          opacity: pressed ? 0.8 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.cellPaidCircleText,
+                          { color: isPaid ? '#FFFFFF' : colors.textMuted },
+                        ]}
+                      >
+                        {isPaid ? '✓' : ''}
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
               );
             })}
@@ -489,22 +454,22 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
                 isAutoFit ? styles.totalColCellFit : styles.totalColCell,
                 {
                   height: ROW_HEIGHTS.body,
-                  backgroundColor: colors.surfaceElevated,
+                  backgroundColor: isSelectedRow ? colors.primarySoft : colors.surfaceElevated,
                 },
               ]}
             >
               <Text
                 style={[
                   isAutoFit ? styles.rowTotalTextFit : styles.rowTotalText,
-                  { color: colors.text },
+                  { color: rowTotal > 0 ? colors.text : colors.textMuted },
                 ]}
                 numberOfLines={1}
               >
-                {formatCurrency(rowTotal)}
+                {rowTotal > 0 ? formatCurrency(rowTotal) : '–'}
               </Text>
               {rowTotal > 0 && rowRemaining < rowTotal && (
                 <Text style={[styles.rowSubText, { color: colors.success }]}>
-                  Kalan: {formatCompactMoney(rowRemaining)}
+                  Kalan: {formatCompactMoney(rowRemaining)} ₺
                 </Text>
               )}
             </View>
@@ -525,7 +490,6 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
       >
         {filteredItems.map((item) => {
           const rem = columnRemainingMap.get(item.id) ?? 0;
-          const palette = item.isLoan ? loanPalette : cardPalette;
           return (
             <View
               key={item.id}
@@ -534,18 +498,17 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
                 {
                   height: ROW_HEIGHTS.footer,
                   borderRightColor: colors.border,
-                  backgroundColor: palette.columnTint,
                 },
               ]}
             >
               <Text
                 style={[
                   isAutoFit ? styles.footerCellTextFit : styles.footerCellText,
-                  { color: rem === 0 ? colors.success : colors.accent },
+                  { color: rem === 0 ? colors.success : colors.text },
                 ]}
                 numberOfLines={1}
               >
-                {isAutoFit ? formatCompactMoney(rem) : formatCurrency(rem)}
+                {isAutoFit ? `${formatCompactMoney(rem)} ₺` : formatCurrency(rem)}
               </Text>
             </View>
           );
@@ -565,6 +528,7 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
               isAutoFit ? styles.footerTotalTextFit : styles.footerTotalText,
               { color: colors.primary },
             ]}
+            numberOfLines={1}
           >
             {formatCurrency(filteredRemainingDebt)}
           </Text>
@@ -573,11 +537,285 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
     </View>
   );
 
+  const renderMobileCardMatrix = () => (
+    <View style={styles.mobileCardsWrap}>
+      {displayedRows.map(({ monthKey, isSelectedRow, cells, rowTotal, rowRemaining }) => {
+        const activeCells = cells.filter((c) => c.amt > 0);
+        const firstFilteredId = filteredItems[0]?.id;
+
+        if (activeCells.length === 0) {
+          return (
+            <View
+              key={monthKey}
+              style={[
+                styles.mobileEmptyMonthCard,
+                {
+                  backgroundColor: colors.surfaceElevated,
+                  borderColor: isSelectedRow ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Pressable
+                onPress={() => onSelectMonth(monthKey)}
+                style={styles.mobileEmptyMonthLeft}
+              >
+                <Text
+                  style={[
+                    styles.mobileMonthTitle,
+                    { color: isSelectedRow ? colors.primary : colors.text },
+                  ]}
+                >
+                  {formatMonthLabel(monthKey)}
+                </Text>
+                <Text style={[styles.mobileEmptyHint, { color: colors.textMuted }]}>
+                  Ödeme yok
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  if (firstFilteredId) {
+                    setActiveCell({ itemId: firstFilteredId, monthKey });
+                  } else {
+                    onOpenAddModal();
+                  }
+                }}
+                style={({ pressed }) => [
+                  styles.mobileEmptyAddChip,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.borderStrong,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.mobileEmptyAddText, { color: colors.primary }]}>
+                  + Ekle
+                </Text>
+              </Pressable>
+            </View>
+          );
+        }
+
+        return (
+          <View
+            key={monthKey}
+            style={[
+              styles.mobileMonthCard,
+              {
+                backgroundColor: colors.surfaceElevated,
+                borderColor: isSelectedRow ? colors.primary : colors.border,
+                borderWidth: isSelectedRow ? 1.5 : 1,
+              },
+            ]}
+          >
+            <Pressable
+              onPress={() => onSelectMonth(monthKey)}
+              style={styles.mobileMonthHeader}
+            >
+              <View style={styles.mobileMonthTitleRow}>
+                {isSelectedRow && (
+                  <View style={[styles.activeDot, { backgroundColor: colors.primary }]} />
+                )}
+                <Text
+                  style={[
+                    styles.mobileMonthTitle,
+                    { color: isSelectedRow ? colors.primary : colors.text },
+                  ]}
+                >
+                  {formatMonthLabel(monthKey)}
+                </Text>
+              </View>
+
+              <View style={styles.mobileMonthTotalWrap}>
+                <Text style={[styles.mobileMonthTotal, { color: colors.text }]}>
+                  {formatCurrency(rowTotal)}
+                </Text>
+                {rowRemaining < rowTotal && (
+                  <Text style={[styles.rowSubText, { color: colors.success }]}>
+                    Kalan: {formatCurrency(rowRemaining)}
+                  </Text>
+                )}
+              </View>
+            </Pressable>
+
+            <View style={styles.mobileRowsList}>
+              {activeCells.map(({ item, snap, amt }) => {
+                const isPaid = snap.isPaidInTargetMonth;
+                const branding = resolveCardBranding(item.cardName || item.title, cards);
+                return (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.mobilePaymentRow,
+                      {
+                        backgroundColor: isPaid ? colors.successSoft : colors.surface,
+                        borderColor: isPaid ? colors.success : colors.border,
+                      },
+                    ]}
+                  >
+                    <Pressable
+                      onPress={() => setActiveCell({ itemId: item.id, monthKey })}
+                      style={styles.mobilePaymentLeft}
+                    >
+                      <BankLogo
+                        bankKey={branding.bankKey}
+                        customLogoDomain={branding.customLogoDomain}
+                        size={26}
+                      />
+                      <View style={styles.mobilePaymentTextWrap}>
+                        <Text
+                          style={[
+                            styles.mobilePaymentTitle,
+                            {
+                              color: isPaid ? colors.success : colors.text,
+                              textDecorationLine: isPaid ? 'line-through' : 'none',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.title}
+                        </Text>
+                        <Text style={[styles.mobilePaymentSub, { color: colors.textMuted }]} numberOfLines={1}>
+                          {item.isLoan
+                            ? `Kredi • Ayın ${item.dueDay}'i`
+                            : `Kart • K:${item.statementDay ?? '-'} • Son: ${item.dueDay}`}
+                        </Text>
+                      </View>
+                    </Pressable>
+
+                    <View style={styles.mobilePaymentRight}>
+                      <Pressable onPress={() => setActiveCell({ itemId: item.id, monthKey })}>
+                        <Text
+                          style={[
+                            styles.mobilePaymentAmt,
+                            {
+                              color: isPaid ? colors.success : colors.text,
+                              textDecorationLine: isPaid ? 'line-through' : 'none',
+                            },
+                          ]}
+                        >
+                          {formatCurrency(amt)}
+                        </Text>
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => void onToggleMonthPaid(item.id, monthKey)}
+                        accessibilityLabel={`${item.title} ${formatMonthLabel(monthKey)} ödendi`}
+                        style={({ pressed }) => [
+                          styles.mobilePaidCircle,
+                          {
+                            backgroundColor: isPaid ? colors.success : colors.surfaceElevated,
+                            borderColor: isPaid ? colors.success : colors.borderStrong,
+                            opacity: pressed ? 0.8 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.mobilePaidCircleText,
+                            { color: isPaid ? '#FFFFFF' : colors.textMuted },
+                          ]}
+                        >
+                          {isPaid ? '✓' : ''}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })}
+
+      {/* Mobile Compact Account Summary Strip for quick Edit/Delete */}
+      {filteredItems.length > 0 && (
+        <View
+          style={[
+            styles.mobileSummaryStrip,
+            { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.mobileSummaryHeader}>
+            <Text style={[styles.mobileSummaryTitle, { color: colors.text }]}>
+              Kart & Kredi Özeti
+            </Text>
+            <Text style={[styles.mobileSummaryTotal, { color: colors.primary }]}>
+              Kalan: {formatCurrency(filteredRemainingDebt)}
+            </Text>
+          </View>
+          {filteredItems.map((item) => {
+            const rem = columnRemainingMap.get(item.id) ?? 0;
+            const branding = resolveCardBranding(item.cardName || item.title, cards);
+            const isConfirming = confirmDeleteId === item.id;
+            return (
+              <View
+                key={item.id}
+                style={[styles.mobileSummaryRow, { borderTopColor: colors.border }]}
+              >
+                <View style={styles.mobileSummaryLeft}>
+                  <BankLogo
+                    bankKey={branding.bankKey}
+                    customLogoDomain={branding.customLogoDomain}
+                    size={20}
+                  />
+                  <Text style={[styles.mobileSummaryName, { color: colors.text }]} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                </View>
+
+                <View style={styles.mobileSummaryRight}>
+                  <Text
+                    style={[
+                      styles.mobileSummaryAmt,
+                      { color: rem === 0 ? colors.success : colors.textSecondary },
+                    ]}
+                  >
+                    {formatCurrency(rem)}
+                  </Text>
+                  <Pressable
+                    onPress={() => onEditItem(item)}
+                    style={[styles.miniIconBtn, { backgroundColor: colors.surface }]}
+                  >
+                    <Text style={styles.miniIconText}>✏️</Text>
+                  </Pressable>
+                  {isConfirming ? (
+                    <Pressable
+                      onPress={() => {
+                        setConfirmDeleteId(null);
+                        void onDeleteItem(item.id);
+                      }}
+                      style={[styles.headerDeleteConfirm, { backgroundColor: colors.danger }]}
+                    >
+                      <Text style={styles.headerDeleteConfirmText}>Sil?</Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={() => setConfirmDeleteId(item.id)}
+                      style={[styles.miniIconBtn, { backgroundColor: colors.dangerSoft }]}
+                    >
+                      <Text style={[styles.miniIconText, { color: colors.danger }]}>✕</Text>
+                    </Pressable>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <View
       style={[
         styles.wrapper,
-        { backgroundColor: colors.surface, borderColor: colors.border },
+        getLiquidGlassStyle(colors.mode),
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.glassBorder || colors.border,
+        },
       ]}
     >
       {/* Top Bar */}
@@ -585,17 +823,16 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
         <View style={styles.topBarHeader}>
           <View style={styles.topBarLeft}>
             <Text style={[styles.title, { color: colors.text }]}>
-              📊 Google Sheets Matris Görünümü
+              📊 Aylık Ödeme Matrisi
             </Text>
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Hücreye tıklayıp borç ekle/düzenle • Başlıktaki 🗑️ ile kartı sil • ✓ ile
-              ödenmiş işaretle
+              Hücreye dokunarak tutar düzenle veya ✓ ile ödendi işaretle
             </Text>
           </View>
 
           <View style={[styles.totalBadge, { backgroundColor: colors.primarySoft }]}>
             <Text style={[styles.totalBadgeLabel, { color: colors.textSecondary }]}>
-              Genel Kalan Toplam:
+              Genel Kalan:
             </Text>
             <Text style={[styles.totalBadgeValue, { color: colors.primary }]}>
               {formatCurrency(overallPortfolioDebt)}
@@ -603,23 +840,11 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
           </View>
         </View>
 
-        {/* Toolbar: Column Filters + View Fit + Add */}
+        {/* Toolbar: Column Filters + View Controls */}
         <View style={styles.toolbarRow}>
           <View style={styles.filterChipsWrap}>
             {filterOptions.map((opt) => {
               const active = columnFilter === opt.key;
-              const activeBg =
-                opt.key === 'cards'
-                  ? cardPalette.badgeBg
-                  : opt.key === 'loans'
-                    ? loanPalette.badgeBg
-                    : colors.primary;
-              const activeBorder =
-                opt.key === 'cards'
-                  ? cardPalette.accent
-                  : opt.key === 'loans'
-                    ? loanPalette.accent
-                    : colors.primary;
               return (
                 <Pressable
                   key={opt.key}
@@ -627,8 +852,8 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
                   style={[
                     styles.filterChip,
                     {
-                      backgroundColor: active ? activeBg : colors.surfaceElevated,
-                      borderColor: active ? activeBorder : colors.border,
+                      backgroundColor: active ? colors.primary : colors.surfaceElevated,
+                      borderColor: active ? colors.primary : colors.border,
                     },
                   ]}
                 >
@@ -646,6 +871,43 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
           </View>
 
           <View style={styles.toolbarActions}>
+            <Pressable
+              onPress={() => setOnlyActiveMonths((v) => !v)}
+              style={[
+                styles.toolBtn,
+                {
+                  backgroundColor: onlyActiveMonths ? colors.primarySoft : colors.surfaceElevated,
+                  borderColor: onlyActiveMonths ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.toolBtnText,
+                  { color: onlyActiveMonths ? colors.primary : colors.textSecondary },
+                ]}
+              >
+                {onlyActiveMonths ? '✨ Sadece Dolu Aylar' : '🗓️ Tüm Aylar'}
+              </Text>
+            </Pressable>
+
+            {isMobile && (
+              <Pressable
+                onPress={() => setMobileLayout((m) => (m === 'cards' ? 'grid' : 'cards'))}
+                style={[
+                  styles.toolBtn,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.toolBtnText, { color: colors.textSecondary }]}>
+                  {mobileLayout === 'cards' ? '📊 Matris' : '📱 Kart'}
+                </Text>
+              </Pressable>
+            )}
+
             {isWide && (
               <Pressable
                 onPress={() => setFitToScreen((v) => !v)}
@@ -698,19 +960,19 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
               ]}
             >
               <Text style={[styles.toolBtnText, { color: colors.primary }]}>
-                + Yeni Kart / Kredi
+                + Yeni Ekle
               </Text>
             </Pressable>
           </View>
         </View>
 
-        {/* Selectable Card List (No Horizontal Scroll Needed) */}
+        {/* Selectable Card List with Bank Logos */}
         <View style={styles.cardSelectorBox}>
           <View style={styles.cardSelectorHeader}>
             <Text style={[styles.cardSelectorLabel, { color: colors.textMuted }]}>
               Kart / Kredi Seçici ({selectedCardIds.length === 0 ? 'Tümü gösteriliyor' : `${selectedCardIds.length} seçili`}):
             </Text>
-            {!isAutoFit && (
+            {!useMobileCards && !isAutoFit && (
               <View style={styles.scrollControls}>
                 <Pressable
                   onPress={() => scrollByStep(-280)}
@@ -772,6 +1034,7 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
               const selected = selectedCardIds.includes(item.id);
               const rem = columnRemainingMap.get(item.id) ?? 0;
               const chipPalette = item.isLoan ? loanPalette : cardPalette;
+              const branding = resolveCardBranding(item.cardName || item.title, cards);
               return (
                 <Pressable
                   key={item.id}
@@ -780,19 +1043,25 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
                     styles.cardChip,
                     {
                       backgroundColor: selected
-                        ? chipPalette.badgeBg
-                        : chipPalette.cardBg,
-                      borderColor: selected ? chipPalette.accent : chipPalette.cardBorder,
+                        ? chipPalette.pillSoftBg
+                        : colors.surfaceElevated,
+                      borderColor: selected ? chipPalette.accent : colors.border,
                     },
                   ]}
                 >
+                  <BankLogo
+                    bankKey={branding.bankKey}
+                    customLogoDomain={branding.customLogoDomain}
+                    size={16}
+                  />
                   <Text
                     style={[
                       styles.cardChipText,
-                      { color: selected ? chipPalette.badgeText : colors.textSecondary },
+                      { color: selected ? chipPalette.accent : colors.textSecondary },
                     ]}
+                    numberOfLines={1}
                   >
-                    {item.isLoan ? '🏦' : '💳'} {item.title}
+                    {item.title}
                     {rem > 0 ? ` (${formatCompactMoney(rem)} ₺)` : ''}
                   </Text>
                 </Pressable>
@@ -802,7 +1071,7 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
         </View>
       </View>
 
-      {/* Matrix Table with Pinned Left Column */}
+      {/* Body */}
       {visibleItems.length === 0 ? (
         <View style={styles.emptyTableBox}>
           <Text style={styles.emptyTableEmoji}>📋</Text>
@@ -820,109 +1089,98 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
             <Text style={styles.emptyTableBtnText}>+ İlk Taksit / Ödemeni Ekle</Text>
           </Pressable>
         </View>
+      ) : useMobileCards ? (
+        renderMobileCardMatrix()
       ) : (
-      <View style={styles.matrixFrame}>
-        {/* Pinned Left Column: Ay */}
-        <View
-          style={[
-            isAutoFit ? styles.pinnedColFit : styles.pinnedCol,
-            {
-              backgroundColor: colors.surface,
-              borderRightColor: colors.borderStrong,
-            },
-          ]}
-        >
+        <View style={styles.matrixFrame}>
+          {/* Pinned Left Column: Ay */}
           <View
             style={[
-              styles.pinnedCell,
+              isAutoFit ? styles.pinnedColFit : styles.pinnedCol,
               {
-                height: ROW_HEIGHTS.header,
-                backgroundColor: colors.surfaceElevated,
-                borderBottomColor: colors.borderStrong,
+                backgroundColor: colors.surface,
+                borderRightColor: colors.borderStrong,
               },
             ]}
           >
-            <Text style={[styles.headerTitle, { color: colors.text }]}>Ay</Text>
-          </View>
+            <View
+              style={[
+                styles.pinnedCell,
+                {
+                  height: ROW_HEIGHTS.header,
+                  backgroundColor: colors.surfaceElevated,
+                  borderBottomColor: colors.borderStrong,
+                },
+              ]}
+            >
+              <Text style={[styles.headerTitle, { color: colors.text }]}>Ay</Text>
+            </View>
 
-          <View
-            style={[
-              styles.pinnedCell,
-              {
-                height: ROW_HEIGHTS.due,
-                backgroundColor: colors.surfaceMuted,
-                borderBottomColor: colors.borderStrong,
-              },
-            ]}
-          >
-            <Text style={[styles.dueLabel, { color: colors.textSecondary }]}>
-              Ödeme Günü
-            </Text>
-          </View>
-
-          {matrixMonths.map((monthKey) => {
-            const isSelectedRow = monthKey === selectedMonth;
-            return (
-              <Pressable
-                key={monthKey}
-                onPress={() => onSelectMonth(monthKey)}
-                style={[
-                  styles.pinnedCell,
-                  {
-                    height: ROW_HEIGHTS.body,
-                    borderBottomColor: colors.border,
-                    backgroundColor: isSelectedRow ? colors.primarySoft : colors.surface,
-                  },
-                ]}
-              >
-                <Text
+            {displayedRows.map(({ monthKey, isSelectedRow }, idx) => {
+              const zebraBg = idx % 2 === 1 ? colors.surfaceMuted : colors.surface;
+              return (
+                <Pressable
+                  key={monthKey}
+                  onPress={() => onSelectMonth(monthKey)}
                   style={[
-                    isAutoFit ? styles.monthLabelFit : styles.monthLabel,
+                    styles.pinnedCell,
                     {
-                      color: isSelectedRow ? colors.primary : colors.text,
-                      fontWeight: isSelectedRow ? '800' : '700',
+                      height: ROW_HEIGHTS.body,
+                      borderBottomColor: colors.border,
+                      backgroundColor: isSelectedRow ? colors.primarySoft : zebraBg,
+                      borderLeftWidth: isSelectedRow ? 3 : 0,
+                      borderLeftColor: isSelectedRow ? colors.primary : 'transparent',
                     },
                   ]}
-                  numberOfLines={1}
                 >
-                  {isAutoFit ? formatMonthLabel(monthKey, true) : formatMonthLabel(monthKey)}
-                </Text>
-              </Pressable>
-            );
-          })}
+                  <Text
+                    style={[
+                      isAutoFit ? styles.monthLabelFit : styles.monthLabel,
+                      {
+                        color: isSelectedRow ? colors.primary : colors.text,
+                        fontWeight: isSelectedRow ? '800' : '700',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {isAutoFit ? formatMonthLabel(monthKey, true) : formatMonthLabel(monthKey)}
+                  </Text>
+                </Pressable>
+              );
+            })}
 
-          <View
-            style={[
-              styles.pinnedCell,
-              {
-                height: ROW_HEIGHTS.footer,
-                backgroundColor: colors.surfaceElevated,
-                borderBottomWidth: 0,
-              },
-            ]}
-          >
-            <Text style={[styles.footerLabel, { color: colors.text }]}>Kalan</Text>
+            <View
+              style={[
+                styles.pinnedCell,
+                {
+                  height: ROW_HEIGHTS.footer,
+                  backgroundColor: colors.surfaceElevated,
+                  borderBottomWidth: 0,
+                },
+              ]}
+            >
+              <Text style={[styles.footerLabel, { color: colors.text }]}>Kalan</Text>
+            </View>
           </View>
-        </View>
 
-        {/* Right Columns: Auto-fit on Desktop or Scrollable */}
-        {isAutoFit ? (
-          <View style={styles.rightAutoFit}>{renderColumnsGrid()}</View>
-        ) : (
-          <ScrollView
-            ref={horizontalScrollRef}
-            horizontal
-            showsHorizontalScrollIndicator
-            onScroll={(e) => {
-              scrollOffsetRef.current = e.nativeEvent.contentOffset.x;
-            }}
-            scrollEventThrottle={16}
-            style={styles.rightScroll}
-          >
-            {renderColumnsGrid()}
-          </ScrollView>
-        )}
-      </View>
+          {/* Right Columns */}
+          {isAutoFit ? (
+            <View style={styles.rightAutoFit}>{renderColumnsGrid()}</View>
+          ) : (
+            <ScrollView
+              ref={horizontalScrollRef}
+              horizontal
+              showsHorizontalScrollIndicator
+              onScroll={(e) => {
+                scrollOffsetRef.current = e.nativeEvent.contentOffset.x;
+              }}
+              scrollEventThrottle={16}
+              style={styles.rightScroll}
+            >
+              {renderColumnsGrid()}
+            </ScrollView>
+          )}
+        </View>
       )}
 
       <MatrixCellModal
@@ -938,7 +1196,7 @@ export const SheetsMatrixTable: React.FC<SheetsMatrixTableProps> = ({
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -956,7 +1214,7 @@ const styles = StyleSheet.create({
   },
   topBarLeft: {
     flex: 1,
-    minWidth: 220,
+    minWidth: 200,
   },
   title: {
     fontSize: 16,
@@ -971,8 +1229,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderRadius: 999,
+    paddingHorizontal: 14,
     paddingVertical: 8,
   },
   totalBadgeLabel: {
@@ -988,18 +1246,18 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
   },
   filterChipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   filterChip: {
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   filterChipText: {
     fontSize: 12,
@@ -1009,16 +1267,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   toolBtn: {
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingVertical: 6,
   },
   toolBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   cardSelectorBox: {
@@ -1041,7 +1299,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   scrollArrowBtn: {
-    borderRadius: 8,
+    borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1056,14 +1314,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cardChip: {
-    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 5,
+    maxWidth: '100%',
   },
   cardChipText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   matrixFrame: {
     flexDirection: 'row',
@@ -1089,7 +1352,7 @@ const styles = StyleSheet.create({
   },
   emptyTableBtn: {
     marginTop: 6,
-    borderRadius: 12,
+    borderRadius: 999,
     paddingHorizontal: 18,
     paddingVertical: 11,
   },
@@ -1099,16 +1362,16 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   pinnedCol: {
-    width: 120,
+    width: 114,
     borderRightWidth: 1,
   },
   pinnedColFit: {
-    width: 62,
+    width: 86,
     borderRightWidth: 1,
   },
   pinnedCell: {
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 10,
     borderBottomWidth: 1,
   },
   rightScroll: {
@@ -1125,13 +1388,90 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderBottomWidth: 1,
   },
+  headerCell: {
+    width: 174,
+    borderRightWidth: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+  },
+  headerCellFit: {
+    flex: 1,
+    minWidth: 0,
+    borderRightWidth: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingVertical: 9,
+  },
+  headerTopLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  headerBrandBtn: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  headerTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  headerTitleFit: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  headerSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  kindPill: {
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  kindPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  dueSubText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  headerDeleteIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerDeleteText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  headerDeleteConfirm: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  headerDeleteConfirmText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
   dataCell: {
-    width: 146,
+    width: 174,
     borderRightWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
-    gap: 4,
+    paddingHorizontal: 8,
   },
   dataCellFit: {
     flex: 1,
@@ -1139,200 +1479,298 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
-    gap: 2,
+    paddingHorizontal: 4,
   },
-  dataCellFilled: {
-    width: 146,
-    borderRightWidth: 1,
+  filledCapsule: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 7,
-    gap: 4,
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    maxWidth: '100%',
   },
-  dataCellFilledFit: {
-    flex: 1,
-    minWidth: 0,
-    borderRightWidth: 1,
+  filledCapsuleFit: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 2,
-    gap: 1,
+    justifyContent: 'center',
+    gap: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    maxWidth: '100%',
+  },
+  ghostAddText: {
+    fontSize: 15,
+    fontWeight: '600',
+    opacity: 0.45,
+  },
+  cellAmountBtn: {
+    justifyContent: 'center',
+    flexShrink: 1,
+  },
+  amountCellText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  amountCellTextFit: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  cellPaidCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cellPaidCircleFit: {
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cellPaidCircleText: {
+    fontSize: 10.5,
+    fontWeight: '900',
   },
   totalColCell: {
-    width: 132,
+    width: 122,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 8,
   },
   totalColCellFit: {
-    width: 74,
+    width: 96,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  headerPressArea: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  headerTitleFit: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 12,
-  },
-  headerMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  kindBadge: {
-    borderRadius: 4,
     paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  kindBadgeText: {
-    fontSize: 7.5,
-    fontWeight: '800',
-  },
-  headerDeleteIcon: {
-    borderRadius: 4,
-    paddingHorizontal: 2,
-    paddingVertical: 1,
-  },
-  headerDeleteEmoji: {
-    fontSize: 9,
-  },
-  headerDeleteConfirm: {
-    borderRadius: 5,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  headerDeleteConfirmText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  dueLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  dueLabelFit: {
-    fontSize: 10,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  dueCellText: {
-    fontSize: 11,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  dueCellTextFit: {
-    fontSize: 9,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   monthLabel: {
     fontSize: 12,
   },
   monthLabelFit: {
-    fontSize: 11,
-  },
-  emptyAddPill: {
-    borderRadius: 7,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  emptyAddPillFit: {
-    borderRadius: 6,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  emptyAddText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  emptyAddTextFit: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  cellAmountBtn: {
-    flex: 1,
-    paddingVertical: 5,
-    justifyContent: 'center',
-  },
-  amountCellText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  amountCellTextFit: {
-    fontSize: 9.5,
-    fontWeight: '800',
-  },
-  cellPaidBtn: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cellPaidBtnFit: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cellPaidBtnText: {
-    fontSize: 9,
-    fontWeight: '900',
+    fontSize: 11.5,
   },
   rowTotalText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
   },
   rowTotalTextFit: {
-    fontSize: 10,
+    fontSize: 11.5,
     fontWeight: '800',
   },
   rowSubText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '700',
+    marginTop: 1,
   },
   footerLabel: {
     fontSize: 12,
     fontWeight: '800',
   },
   footerCellText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
   },
   footerCellTextFit: {
-    fontSize: 9.5,
+    fontSize: 11.5,
     fontWeight: '800',
   },
   footerTotalText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '900',
   },
   footerTotalTextFit: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
+  },
+  // Mobile Card Matrix Styles
+  mobileCardsWrap: {
+    padding: 12,
+    gap: 10,
+  },
+  mobileMonthCard: {
+    borderRadius: 18,
+    padding: 13,
+    gap: 10,
+  },
+  mobileEmptyMonthCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mobileEmptyMonthLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  mobileEmptyHint: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  mobileEmptyAddChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  mobileEmptyAddText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  mobileMonthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mobileMonthTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  activeDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  mobileMonthTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  mobileMonthTotalWrap: {
+    alignItems: 'flex-end',
+  },
+  mobileMonthTotal: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  mobileRowsList: {
+    gap: 7,
+  },
+  mobilePaymentRow: {
+    minHeight: 50,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  mobilePaymentLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  mobilePaymentTextWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  mobilePaymentTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  mobilePaymentSub: {
+    fontSize: 11,
+    marginTop: 1,
+  },
+  mobilePaymentRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  mobilePaymentAmt: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  mobilePaidCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mobilePaidCircleText: {
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  mobileSummaryStrip: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 13,
+    gap: 8,
+    marginTop: 4,
+  },
+  mobileSummaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mobileSummaryTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  mobileSummaryTotal: {
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  mobileSummaryRow: {
+    borderTopWidth: 1,
+    paddingTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  mobileSummaryLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  mobileSummaryName: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  mobileSummaryRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  mobileSummaryAmt: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  miniIconBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniIconText: {
+    fontSize: 11,
+    fontWeight: '800',
   },
 });
