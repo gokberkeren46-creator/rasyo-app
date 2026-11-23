@@ -930,12 +930,8 @@ const PaymentFormContent: React.FC<{
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   Banka Logosu Seç
                 </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipsScroll}
-                >
-                  {BANK_OPTIONS.slice(0, 14).map((bank) => {
+                <View style={styles.chipsWrap}>
+                  {BANK_OPTIONS.map((bank) => {
                     const active = loanBankKey === bank.key;
                     return (
                       <Pressable
@@ -964,7 +960,7 @@ const PaymentFormContent: React.FC<{
                       </Pressable>
                     );
                   })}
-                </ScrollView>
+                </View>
               </View>
             </View>
           )}
