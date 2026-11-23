@@ -478,7 +478,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
                             },
                           ]}
                         >
-                          {card.isLoan ? '🏦 Kredi' : '💳 Kart'}
+                          {card.isLoan ? '🏦 Kredi' : '💳 Kart'} • {card.dueDay}. gün
                         </Text>
                       </View>
 

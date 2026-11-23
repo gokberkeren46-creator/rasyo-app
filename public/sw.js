@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finansal-tablo-shell-v9';
+const CACHE_NAME = 'finansal-tablo-shell-v10';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',

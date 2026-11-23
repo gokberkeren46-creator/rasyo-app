@@ -360,9 +360,25 @@ export function getMonthlySummary(items: PaymentItem[], targetMonth: string): Mo
     cardMap.set(cardKey, existing);
   }
 
-  const cardBreakdown = Array.from(cardMap.values()).sort(
-    (a, b) => b.totalAmount - a.totalAmount
-  );
+  const isViewingCurrentMonth = targetMonth === getCurrentMonthKey();
+  const cardBreakdown = Array.from(cardMap.values()).sort((a, b) => {
+    const aPaid = a.remainingAmount <= 0;
+    const bPaid = b.remainingAmount <= 0;
+    if (aPaid !== bPaid) {
+      return aPaid ? 1 : -1;
+    }
+
+    const aDue = resolveEffectiveDueDate(a.dueDay ?? 15, targetMonth, !a.isLoan);
+    const bDue = resolveEffectiveDueDate(b.dueDay ?? 15, targetMonth, !b.isLoan);
+    const dueDiff = isViewingCurrentMonth
+      ? aDue.daysUntil - bDue.daysUntil
+      : aDue.effectiveUtcMs - bDue.effectiveUtcMs;
+    if (dueDiff !== 0) {
+      return dueDiff;
+    }
+
+    return b.totalAmount - a.totalAmount;
+  });
 
   const remainingToPay = Math.max(0, totalDue - totalPaid);
   const completionPercent = totalDue > 0 ? Math.min(100, Math.round((totalPaid / totalDue) * 100)) : 0;
