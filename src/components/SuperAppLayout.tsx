@@ -134,7 +134,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
           },
         ]}
       >
-        {/* Desktop / Tablet iOS 27 Floating Glass Sidebar */}
+        {/* Desktop / Tablet Floating Glass Sidebar */}
         <View
           style={[
             styles.sidebar,
@@ -150,7 +150,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             <View>
               <Text style={[styles.brandTitle, { color: colors.text }]}>Finansal Tablo</Text>
               <Text style={[styles.brandSub, { color: colors.textMuted }]}>
-                ✨ iOS 27 • {APP_VERSION}
+                {APP_VERSION}
               </Text>
             </View>
           </View>

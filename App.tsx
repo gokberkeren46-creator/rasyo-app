@@ -22,8 +22,14 @@ const SuperAppShell: React.FC = () => {
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'Finansal Tablo';
+      document.documentElement.style.backgroundColor = colors.bg;
+      document.body.style.backgroundColor = colors.bg;
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', colors.bg);
+      }
     }
-  }, [activeScreen]);
+  }, [activeScreen, colors.bg]);
 
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<PaymentItem | null>(null);
