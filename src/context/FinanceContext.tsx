@@ -228,6 +228,17 @@ export interface CreatePortfolioHoldingInput {
   source?: string;
 }
 
+export type SubEntryApplyScope = 'single_month' | 'this_and_future' | 'all_months';
+
+export interface UpdateSubEntryInput {
+  title: string;
+  monthlyAmount: number;
+  totalInstallments: number;
+  startMonth: string; // storage month ('YYYY-MM')
+  targetMonth: string; // displayed month ('YYYY-MM')
+  applyScope: SubEntryApplyScope;
+}
+
 interface FinanceContextValue {
   items: PaymentItem[];
   cards: CardAccount[];
@@ -287,6 +298,11 @@ interface FinanceContextValue {
     note?: string
   ) => Promise<void>;
   removeSubEntry: (cardId: string, subEntryId: string) => Promise<void>;
+  updateSubEntry: (
+    cardId: string,
+    subEntryId: string,
+    input: UpdateSubEntryInput
+  ) => Promise<void>;
   addCardAccount: (input: {
     name: string;
     bankKey?: BankKey;
@@ -1840,6 +1856,123 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [persistItemsLocally, pushItemChange]
   );
 
+  const updateSubEntry = useCallback(
+    async (
+      cardId: string,
+      subEntryId: string,
+      input: UpdateSubEntryInput
+    ): Promise<void> => {
+      let updatedTarget: PaymentItem | null = null;
+      const cleanTitle = input.title.trim();
+      const cleanAmount = Math.max(0, Math.round((Number(input.monthlyAmount) || 0) * 100) / 100);
+      const safeCount = Math.max(1, Math.min(60, Math.round(Number(input.totalInstallments) || 1)));
+
+      const nextItems = itemsRef.current.map((item) => {
+        if (item.id !== cardId) return item;
+        const targetSub = item.subEntries?.find((s) => s.id === subEntryId);
+        if (!targetSub) return item;
+
+        const schedule = buildMonthlyAmountsMap(item);
+        Object.keys(targetSub.months).forEach((mKey) => {
+          const nextVal = Math.round(((schedule[mKey] ?? 0) - targetSub.months[mKey]) * 100) / 100;
+          if (nextVal <= 0) {
+            delete schedule[mKey];
+          } else {
+            schedule[mKey] = nextVal;
+          }
+        });
+
+        const shift = getCardDueMonthShift(item);
+        const storageTargetMonth =
+          shift > 0 ? addMonths(input.targetMonth, -shift) : input.targetMonth;
+
+        const nextMonths: Record<string, number> = {};
+        if (input.applyScope === 'single_month') {
+          Object.entries(targetSub.months).forEach(([mKey, val]) => {
+            if (val > 0) nextMonths[mKey] = val;
+          });
+          if (cleanAmount > 0) {
+            nextMonths[storageTargetMonth] = cleanAmount;
+          } else {
+            delete nextMonths[storageTargetMonth];
+          }
+        } else if (input.applyScope === 'this_and_future') {
+          const existingKeys = Object.keys(targetSub.months).sort();
+          const pastKeys = existingKeys.filter((m) => m < storageTargetMonth);
+          pastKeys.forEach((m) => {
+            const val = targetSub.months[m];
+            if (val > 0) nextMonths[m] = val;
+          });
+
+          const futureKeys = existingKeys.filter((m) => m >= storageTargetMonth);
+          const countChanged = safeCount !== targetSub.totalInstallments;
+          if (countChanged) {
+            const remainingCount = Math.max(1, safeCount - pastKeys.length);
+            if (cleanAmount > 0) {
+              for (let i = 0; i < remainingCount; i += 1) {
+                nextMonths[addMonths(storageTargetMonth, i)] = cleanAmount;
+              }
+            }
+          } else if (cleanAmount > 0) {
+            if (futureKeys.length > 0) {
+              futureKeys.forEach((m) => {
+                nextMonths[m] = cleanAmount;
+              });
+            } else {
+              nextMonths[storageTargetMonth] = cleanAmount;
+            }
+          }
+        } else {
+          // 'all_months'
+          if (cleanAmount > 0) {
+            for (let i = 0; i < safeCount; i += 1) {
+              nextMonths[addMonths(input.startMonth, i)] = cleanAmount;
+            }
+          }
+        }
+
+        Object.entries(nextMonths).forEach(([mKey, val]) => {
+          if (val > 0) {
+            schedule[mKey] = Math.round(((schedule[mKey] ?? 0) + val) * 100) / 100;
+          }
+        });
+
+        const sortedNextKeys = Object.keys(nextMonths).sort();
+        const nextSubs = (item.subEntries ?? [])
+          .map((s) => {
+            if (s.id !== subEntryId) return s;
+            if (sortedNextKeys.length === 0) return null;
+            return {
+              ...s,
+              title: cleanTitle || s.title,
+              monthlyAmount:
+                input.applyScope === 'single_month'
+                  ? nextMonths[sortedNextKeys[sortedNextKeys.length - 1]] ?? cleanAmount
+                  : cleanAmount,
+              totalInstallments: sortedNextKeys.length,
+              startMonth: sortedNextKeys[0],
+              months: nextMonths,
+            };
+          })
+          .filter((s): s is SubPaymentEntry => s !== null);
+
+        const updated = applyMonthlyScheduleUpdate(
+          { ...item, subEntries: nextSubs.length > 0 ? nextSubs : undefined },
+          schedule
+        );
+        updatedTarget = updated;
+        return updated;
+      });
+
+      setItems(nextItems);
+      await persistItemsLocally(nextItems);
+      if (updatedTarget) {
+        void pushItemChange(updatedTarget);
+      }
+    },
+    [persistItemsLocally, pushItemChange]
+  );
+
   const addCardAccount = useCallback(
     async (input: {
       name: string;
@@ -3067,6 +3200,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setCellMonthAmount,
     addInstallmentToCard,
     removeSubEntry,
+    updateSubEntry,
     addCardAccount,
     updateCardAccount,
     deleteCardAccount,

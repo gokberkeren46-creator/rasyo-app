@@ -15,6 +15,7 @@ import {
   PaymentFilterType,
   PaymentItem,
   StatusFilterType,
+  SubPaymentEntry,
 } from '../types/finance';
 import {
   formatCurrency,
@@ -28,6 +29,7 @@ import { BankLogo, CardNetworkBadge, resolveCardBranding } from './BankBrandLogo
 import { MonthNavigator } from './MonthNavigator';
 import { NextGenPaymentTable } from './NextGenPaymentTable';
 import { SheetsMatrixTable } from './SheetsMatrixTable';
+import { SubEntryEditModal } from './SubEntryEditModal';
 
 interface InstallmentsScreenProps {
   onOpenAddModal: () => void;
@@ -53,6 +55,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
     toggleMonthPaid,
     deletePaymentItem,
     removeSubEntry,
+    updateSubEntry,
   } = useFinance();
 
   const colors = getThemeColors(themeMode);
@@ -63,6 +66,10 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
   const [typeFilter, setTypeFilter] = useState<PaymentFilterType>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilterType>('all');
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
+  const [editingSubTarget, setEditingSubTarget] = useState<{
+    item: PaymentItem;
+    sub: SubPaymentEntry;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
@@ -334,6 +341,9 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
               onEditItem={onEditItem}
               onDeleteItem={deletePaymentItem}
               onRemoveSubEntry={removeSubEntry}
+              onEditSubEntry={(targetItem, targetSub) =>
+                setEditingSubTarget({ item: targetItem, sub: targetSub })
+              }
               onOpenAddModal={onOpenAddModal}
             />
           ) : (
@@ -866,13 +876,30 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
                           },
                         ]}
                       >
-                        <Text
-                          style={[styles.subEntryText, { color: colors.textSecondary }]}
-                          numberOfLines={1}
+                        <Pressable
+                          onPress={() => setEditingSubTarget({ item, sub })}
+                          style={({ pressed }) => [
+                            { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+                            pressed && { opacity: 0.72 },
+                          ]}
                         >
-                          🏷️ {sub.title} • {formatCurrency(sub.monthlyAmount)} ×{' '}
-                          {sub.totalInstallments} Ay
-                        </Text>
+                          <Text
+                            style={[styles.subEntryText, { color: colors.textSecondary }]}
+                            numberOfLines={1}
+                          >
+                            🏷️ {sub.title} • {formatCurrency(sub.monthlyAmount)} ×{' '}
+                            {sub.totalInstallments} Ay
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => setEditingSubTarget({ item, sub })}
+                          accessibilityLabel={`${sub.title} düzenle`}
+                          style={[styles.subEntryRemoveBtn, { backgroundColor: colors.primarySoft }]}
+                        >
+                          <Text style={[styles.subEntryRemoveText, { color: colors.primary }]}>
+                            ✏️
+                          </Text>
+                        </Pressable>
                         <Pressable
                           onPress={() => void removeSubEntry(item.id, sub.id)}
                           accessibilityLabel={`${sub.title} kaldır`}
@@ -1006,6 +1033,15 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
       )}
 
       <AppFooter />
+
+      <SubEntryEditModal
+        visible={Boolean(editingSubTarget)}
+        item={editingSubTarget?.item ?? null}
+        subEntry={editingSubTarget?.sub ?? null}
+        selectedMonth={selectedMonth}
+        onClose={() => setEditingSubTarget(null)}
+        onSave={updateSubEntry}
+      />
     </ScrollView>
   );
 };

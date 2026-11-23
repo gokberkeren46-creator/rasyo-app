@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
 import { getAccountKindPalette, ThemeColors } from '../theme/colors';
-import { PaymentItem } from '../types/finance';
+import { PaymentItem, SubPaymentEntry } from '../types/finance';
 import {
   addMonths,
   formatCurrency,
@@ -29,6 +29,7 @@ interface NextGenPaymentTableProps {
   onEditItem: (item: PaymentItem) => void;
   onDeleteItem: (id: string) => Promise<void>;
   onRemoveSubEntry: (cardId: string, subEntryId: string) => Promise<void>;
+  onEditSubEntry?: (item: PaymentItem, sub: SubPaymentEntry) => void;
   onOpenAddModal: () => void;
 }
 
@@ -49,6 +50,7 @@ export const NextGenPaymentTable: React.FC<NextGenPaymentTableProps> = ({
   onEditItem,
   onDeleteItem,
   onRemoveSubEntry,
+  onEditSubEntry,
   onOpenAddModal,
 }) => {
   const { cards } = useFinance();
@@ -915,13 +917,35 @@ export const NextGenPaymentTable: React.FC<NextGenPaymentTableProps> = ({
                               },
                             ]}
                           >
-                            <Text
-                              style={[styles.subEntryText, { color: colors.text }]}
-                              numberOfLines={1}
+                            <Pressable
+                              onPress={() => onEditSubEntry?.(item, sub)}
+                              disabled={!onEditSubEntry}
+                              style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.72 }]}
                             >
-                              🏷️ {sub.title} • {formatCurrency(sub.monthlyAmount)} ×{' '}
-                              {sub.totalInstallments} Ay
-                            </Text>
+                              <Text
+                                style={[styles.subEntryText, { color: colors.text }]}
+                                numberOfLines={1}
+                              >
+                                🏷️ {sub.title} • {formatCurrency(sub.monthlyAmount)} ×{' '}
+                                {sub.totalInstallments} Ay
+                              </Text>
+                            </Pressable>
+                            {onEditSubEntry && (
+                              <Pressable
+                                onPress={() => onEditSubEntry(item, sub)}
+                                accessibilityLabel={`${sub.title} düzenle`}
+                                style={[
+                                  styles.subRemoveBtn,
+                                  { backgroundColor: colors.primarySoft },
+                                ]}
+                              >
+                                <Text
+                                  style={[styles.subRemoveText, { color: colors.primary }]}
+                                >
+                                  ✏️
+                                </Text>
+                              </Pressable>
+                            )}
                             <Pressable
                               onPress={() => void onRemoveSubEntry(item.id, sub.id)}
                               accessibilityLabel={`${sub.title} kaldır`}
