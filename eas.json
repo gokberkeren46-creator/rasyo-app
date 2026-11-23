@@ -12,6 +12,9 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://rasyo-by-ge.vercel.app"
       }
     },
     "iosSimulator": {
@@ -22,6 +25,9 @@
     },
     "production": {
       "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://rasyo-by-ge.vercel.app"
+      },
       "ios": {
         "distribution": "store"
       },
