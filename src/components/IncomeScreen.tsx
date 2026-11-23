@@ -2612,9 +2612,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 300,
     gap: 12,
+    overflow: 'hidden',
   },
   incomeCardTop: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
@@ -2969,8 +2971,9 @@ const styles = StyleSheet.create({
   badgesRightRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    flexShrink: 1,
     gap: 6,
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
   },
   amountBoxLeft: {
     gap: 2,
