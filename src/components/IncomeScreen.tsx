@@ -429,13 +429,20 @@ const IncomeFormContent: React.FC<{
               </View>
             )}
 
-            {scheduleMode === 'one_time' && (
-              <View style={[styles.oneTimeHintBox, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.oneTimeHintText, { color: colors.primary }]}>
-                  ⚡ Bu anlık gelir veya hesap bakiyesi yalnızca {formatMonthLabel(startMonth)} ayına eklenir; diğer aylarda görünmez.
+            {category === 'mevcut_bakiye' ? (
+              <View style={[styles.oneTimeHintBox, { backgroundColor: colors.accentSoft }]}>
+                <Text style={[styles.oneTimeHintText, { color: colors.accent }]}>
+                  🏦 Bu hesap / nakit bakiyesi harcama düşmediğin veya silmediğin sürece{' '}
+                  {formatMonthLabel(startMonth)} ayından itibaren sonraki aylara otomatik devreder (tekrar girmen gerekmez).
                 </Text>
               </View>
-            )}
+            ) : scheduleMode === 'one_time' ? (
+              <View style={[styles.oneTimeHintBox, { backgroundColor: colors.primarySoft }]}>
+                <Text style={[styles.oneTimeHintText, { color: colors.primary }]}>
+                  ⚡ Bu anlık gelir yalnızca {formatMonthLabel(startMonth)} ayına eklenir; diğer aylarda görünmez.
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {/* Quick Templates */}
@@ -969,7 +976,7 @@ export const IncomeScreen: React.FC = () => {
     const nextAmt = Math.max(0, Math.round((currentOriginalAmount + sign * delta) * 100) / 100);
     setIsAdjusting(true);
     try {
-      if (item.frequency === 'one_time') {
+      if (item.category === 'mevcut_bakiye' || item.frequency === 'one_time') {
         if (nextAmt <= 0) {
           await deleteIncomeItem(item.id);
         } else {
@@ -1905,8 +1912,9 @@ export const IncomeScreen: React.FC = () => {
             const catMeta = INCOME_CATEGORY_MAP[item.category] ?? INCOME_CATEGORY_MAP.diger_gelir;
             const isConfirming = confirmDeleteId === item.id;
             const isAdjustOpen = adjustingId === item.id;
+            const isCashBalance = item.category === 'mevcut_bakiye';
             const isRecurring = item.frequency === 'recurring';
-            const isLimited = isRecurring && Boolean(item.endMonth);
+            const isLimited = !isCashBalance && isRecurring && Boolean(item.endMonth);
             const limitedDurationCount = item.endMonth
               ? Math.max(1, diffMonths(item.startMonth, item.endMonth) + 1)
               : 0;
@@ -1964,11 +1972,13 @@ export const IncomeScreen: React.FC = () => {
                       style={[
                         styles.freqBadge,
                         {
-                          backgroundColor: isLimited
-                            ? colors.warningSoft
-                            : isRecurring
-                              ? colors.successSoft
-                              : colors.primarySoft,
+                          backgroundColor: isCashBalance
+                            ? colors.accentSoft
+                            : isLimited
+                              ? colors.warningSoft
+                              : isRecurring
+                                ? colors.successSoft
+                                : colors.primarySoft,
                         },
                       ]}
                     >
@@ -1976,19 +1986,23 @@ export const IncomeScreen: React.FC = () => {
                         style={[
                           styles.freqBadgeText,
                           {
-                            color: isLimited
-                              ? colors.warning
-                              : isRecurring
-                                ? colors.success
-                                : colors.primary,
+                            color: isCashBalance
+                              ? colors.accent
+                              : isLimited
+                                ? colors.warning
+                                : isRecurring
+                                  ? colors.success
+                                  : colors.primary,
                           },
                         ]}
                       >
-                        {isLimited
-                          ? `📅 SÜRELİ (${limitedDurationCount} AY)`
-                          : isRecurring
-                            ? '🔄 DÜZENLİ GELİR'
-                            : '⚡ ANLIK GELİR (BU AY)'}
+                        {isCashBalance
+                          ? '🏦 DEVREDEN BAKİYE'
+                          : isLimited
+                            ? `📅 SÜRELİ (${limitedDurationCount} AY)`
+                            : isRecurring
+                              ? '🔄 DÜZENLİ GELİR'
+                              : '⚡ ANLIK GELİR (BU AY)'}
                       </Text>
                     </View>
                   </View>
@@ -1999,12 +2013,15 @@ export const IncomeScreen: React.FC = () => {
                     {item.title}
                   </Text>
                   <Text style={[styles.incomeDateLine, { color: colors.textMuted }]}>
-                    📅 Yatış Günü: Ayın {item.depositDay}&apos;i
-                    {isLimited && item.endMonth
-                      ? ` • ${formatMonthLabel(item.startMonth, true)} – ${formatMonthLabel(item.endMonth, true)} (${limitedDurationCount} Ay)`
-                      : !snap.isActiveInTargetMonth
-                        ? ` • Başlangıç: ${formatMonthLabel(item.startMonth, true)}`
-                        : ''}
+                    {isCashBalance
+                      ? `🏦 Hesap / Nakit Bakiyesi • ${formatMonthLabel(item.startMonth, true)} itibarıyla devreder`
+                      : `📅 Yatış Günü: Ayın ${item.depositDay}'i${
+                          isLimited && item.endMonth
+                            ? ` • ${formatMonthLabel(item.startMonth, true)} – ${formatMonthLabel(item.endMonth, true)} (${limitedDurationCount} Ay)`
+                            : !snap.isActiveInTargetMonth
+                              ? ` • Başlangıç: ${formatMonthLabel(item.startMonth, true)}`
+                              : ''
+                        }`}
                   </Text>
                 </View>
 

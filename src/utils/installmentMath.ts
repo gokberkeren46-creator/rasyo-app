@@ -658,6 +658,11 @@ export function getIncomeMonthSnapshot(
   if (item.monthlyAmounts && targetMonth in item.monthlyAmounts) {
     originalAmountInTargetMonth = item.monthlyAmounts[targetMonth] ?? 0;
     isActiveInTargetMonth = originalAmountInTargetMonth > 0;
+  } else if (item.category === 'mevcut_bakiye') {
+    const diff = diffMonths(item.startMonth, targetMonth);
+    const beforeEnd = !item.endMonth || diffMonths(targetMonth, item.endMonth) >= 0;
+    isActiveInTargetMonth = diff >= 0 && beforeEnd && item.amount > 0;
+    originalAmountInTargetMonth = isActiveInTargetMonth ? item.amount : 0;
   } else if (item.frequency === 'one_time') {
     isActiveInTargetMonth = targetMonth === item.startMonth;
     originalAmountInTargetMonth = isActiveInTargetMonth ? item.amount : 0;
@@ -675,7 +680,8 @@ export function getIncomeMonthSnapshot(
     : 0;
 
   const isReceivedInTargetMonth =
-    isActiveInTargetMonth && item.receivedMonths.includes(targetMonth);
+    isActiveInTargetMonth &&
+    (item.category === 'mevcut_bakiye' || item.receivedMonths.includes(targetMonth));
 
   return {
     item,
