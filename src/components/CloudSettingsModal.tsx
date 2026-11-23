@@ -30,6 +30,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     hasPendingCloudSync,
     syncError,
     lastSyncedAt,
+    lastBackupUpdatedAt,
     configureSupabase,
     disconnectSupabase,
     signInCloud,
@@ -447,9 +448,22 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                 <Text style={[styles.metaLine, { color: colors.textSecondary }]}>
                   Eşitlenen modüller: Taksit ({items.length}) • Kart ({cards.length}) • Gelir ({incomes.length}) • Portföy ({portfolioHoldings.length})
                 </Text>
+                {lastBackupUpdatedAt && (
+                  <Text style={[styles.metaLine, { color: colors.textSecondary }]}>
+                    🕒 Son yedek zamanı:{' '}
+                    {new Date(lastBackupUpdatedAt).toLocaleString('tr-TR', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })}{' '}
+                    (En güncel cihaz yedeği baz alınır)
+                  </Text>
+                )}
                 {lastSyncedAt && (
                   <Text style={[styles.metaLine, { color: colors.textMuted }]}>
-                    Son eşitleme: {new Date(lastSyncedAt).toLocaleTimeString('tr-TR')}
+                    Son eşitleme kontrolü: {new Date(lastSyncedAt).toLocaleTimeString('tr-TR')}
                   </Text>
                 )}
                 <View style={styles.btnRow}>

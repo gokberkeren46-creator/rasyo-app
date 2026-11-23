@@ -681,52 +681,63 @@ interface SyncableRecord {
   updatedAt?: string;
 }
 
-async function mergeAndPushTable<T extends SyncableRecord>(
+export function getRecordTimestampMs(rec: SyncableRecord): number {
+  const updatedMs = rec.updatedAt ? Date.parse(rec.updatedAt) : NaN;
+  const createdMs = rec.createdAt ? Date.parse(rec.createdAt) : NaN;
+  const safeUpdated = Number.isFinite(updatedMs) ? updatedMs : 0;
+  const safeCreated = Number.isFinite(createdMs) ? createdMs : 0;
+  return Math.max(safeUpdated, safeCreated);
+}
+
+export function getMaxRecordsTimestampMs<T extends SyncableRecord>(list: T[]): number {
+  let max = 0;
+  for (const item of list) {
+    const t = getRecordTimestampMs(item);
+    if (t > max) max = t;
+  }
+  return max;
+}
+
+export function getMaxAllModulesTimestampMs(data: AllModulesData): number {
+  return Math.max(
+    getMaxRecordsTimestampMs(data.paymentItems),
+    getMaxRecordsTimestampMs(data.cards),
+    getMaxRecordsTimestampMs(data.incomes),
+    getMaxRecordsTimestampMs(data.portfolioHoldings)
+  );
+}
+
+async function replaceRemoteTableWithLocalSnapshot<T extends SyncableRecord>(
   client: SupabaseClient,
   table: string,
   userId: string,
   remoteList: T[],
   localList: T[],
-  toRow: (item: T, uid: string) => Record<string, unknown>,
-  allowLocalPush = false
+  toRow: (item: T, uid: string) => Record<string, unknown>
 ): Promise<T[]> {
-  // When remote cloud has data and this device has no unpushed offline changes,
-  // treat remote cloud backup as the authoritative source of truth so deleted
-  // or stale local records on phones/tablets never resurrect or overwrite cloud data.
-  if (remoteList.length > 0 && !allowLocalPush) {
-    return remoteList;
+  const localIds = new Set(localList.map((item) => item.id));
+  const staleRemoteIds = remoteList
+    .filter((remote) => !localIds.has(remote.id))
+    .map((remote) => remote.id);
+
+  if (staleRemoteIds.length > 0) {
+    const { error: delError } = await client
+      .from(table)
+      .delete()
+      .eq('user_id', userId)
+      .in('id', staleRemoteIds);
+    if (delError) throw new Error(delError.message);
   }
 
-  const mergedMap = new Map<string, T>();
-  for (const remote of remoteList) {
-    mergedMap.set(remote.id, remote);
-  }
-
-  const toPush: T[] = [];
-  for (const local of localList) {
-    const remote = mergedMap.get(local.id);
-    if (!remote) {
-      mergedMap.set(local.id, local);
-      toPush.push(local);
-    } else {
-      const localTime = Date.parse(local.updatedAt || local.createdAt || '') || 0;
-      const remoteTime = Date.parse(remote.updatedAt || remote.createdAt || '') || 0;
-      if (localTime > remoteTime) {
-        mergedMap.set(local.id, local);
-        toPush.push(local);
-      }
-    }
-  }
-
-  if (toPush.length > 0) {
-    const rows = toPush.map((item) => toRow(item, userId));
+  if (localList.length > 0) {
+    const rows = localList.map((item) => toRow(item, userId));
     const { error } = await client
       .from(table)
       .upsert(rows, { onConflict: 'user_id,id' });
     if (error) throw new Error(error.message);
   }
 
-  return Array.from(mergedMap.values());
+  return localList;
 }
 
 function areAllUntouchedDefaultCards(cards: CardAccount[]): boolean {
@@ -744,15 +755,23 @@ function areAllUntouchedDefaultCards(cards: CardAccount[]): boolean {
   );
 }
 
+export interface SyncModulesResult extends AllModulesData {
+  winner: 'remote' | 'local';
+  effectiveTimestampMs: number;
+}
+
 /**
- * Performs two-way timestamp-aware sync across all 4 modules for the authenticated user.
+ * Compares the latest modification timestamp across the entire cloud backup vs this device's
+ * local snapshot. Whichever side was modified most recently (e.g. Device A at 19:28 vs Device B
+ * at 19:38) becomes the single authoritative snapshot across all 4 modules.
  */
 export async function syncAllModulesWithSupabase(
   client: SupabaseClient,
   userId: string,
   localData: AllModulesData,
-  allowLocalPush = false
-): Promise<AllModulesData> {
+  localModifiedAtMs = 0,
+  forceLocalOverwrite = false
+): Promise<SyncModulesResult> {
   const [remotePayments, remoteCards, remoteIncomes, remotePortfolio] = await Promise.all([
     fetchPaymentsFromSupabase(client, userId),
     fetchCardsFromSupabase(client, userId),
@@ -760,47 +779,87 @@ export async function syncAllModulesWithSupabase(
     fetchPortfolioFromSupabase(client, userId),
   ]);
 
+  const remoteData: AllModulesData = {
+    paymentItems: remotePayments,
+    cards: remoteCards,
+    incomes: remoteIncomes,
+    portfolioHoldings: remotePortfolio,
+  };
+
+  const hasRemoteData =
+    remotePayments.length > 0 ||
+    remoteCards.length > 0 ||
+    remoteIncomes.length > 0 ||
+    remotePortfolio.length > 0;
+
   const effectiveLocalCards =
     remoteCards.length > 0 && areAllUntouchedDefaultCards(localData.cards)
       ? []
       : localData.cards;
 
+  const cleanLocalData: AllModulesData = {
+    paymentItems: localData.paymentItems,
+    cards: effectiveLocalCards,
+    incomes: localData.incomes,
+    portfolioHoldings: localData.portfolioHoldings,
+  };
+
+  const hasLocalData =
+    cleanLocalData.paymentItems.length > 0 ||
+    cleanLocalData.cards.length > 0 ||
+    cleanLocalData.incomes.length > 0 ||
+    cleanLocalData.portfolioHoldings.length > 0;
+
+  const remoteMaxMs = getMaxAllModulesTimestampMs(remoteData);
+  const localRecordsMaxMs = getMaxAllModulesTimestampMs(cleanLocalData);
+  const effectiveLocalMs =
+    localModifiedAtMs > 0 ? Math.max(localModifiedAtMs, localRecordsMaxMs) : 0;
+
+  const shouldUseLocalSnapshot =
+    forceLocalOverwrite ||
+    (!hasRemoteData && hasLocalData) ||
+    (effectiveLocalMs > 0 && effectiveLocalMs > remoteMaxMs);
+
+  if (!shouldUseLocalSnapshot) {
+    return {
+      ...remoteData,
+      winner: 'remote',
+      effectiveTimestampMs: remoteMaxMs,
+    };
+  }
+
   const [paymentItems, cards, incomes, portfolioHoldings] = await Promise.all([
-    mergeAndPushTable(
+    replaceRemoteTableWithLocalSnapshot(
       client,
       'payment_items',
       userId,
       remotePayments,
-      localData.paymentItems,
-      mapPaymentItemToRow,
-      allowLocalPush
+      cleanLocalData.paymentItems,
+      mapPaymentItemToRow
     ),
-    mergeAndPushTable(
+    replaceRemoteTableWithLocalSnapshot(
       client,
       'card_accounts',
       userId,
       remoteCards,
-      effectiveLocalCards,
-      mapCardAccountToRow,
-      allowLocalPush
+      cleanLocalData.cards,
+      mapCardAccountToRow
     ),
-    mergeAndPushTable(
+    replaceRemoteTableWithLocalSnapshot(
       client,
       'incomes',
       userId,
       remoteIncomes,
-      localData.incomes,
-      mapIncomeItemToRow,
-      allowLocalPush
+      cleanLocalData.incomes,
+      mapIncomeItemToRow
     ),
-    mergeAndPushTable(
+    replaceRemoteTableWithLocalSnapshot(
       client,
       'portfolio_holdings',
       userId,
       remotePortfolio,
-      localData.portfolioHoldings,
-      mapPortfolioHoldingToRow,
-      allowLocalPush
+      cleanLocalData.portfolioHoldings,
+      mapPortfolioHoldingToRow
     ),
   ]);
 
@@ -809,5 +868,7 @@ export async function syncAllModulesWithSupabase(
     cards,
     incomes,
     portfolioHoldings,
+    winner: 'local',
+    effectiveTimestampMs: Math.max(effectiveLocalMs, localRecordsMaxMs, Date.now()),
   };
 }

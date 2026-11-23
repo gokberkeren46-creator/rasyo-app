@@ -14,6 +14,7 @@ import {
   fetchPortfolioFromSupabase,
   getCurrentSupabaseUser,
   getEnvSupabaseConfig,
+  getMaxRecordsTimestampMs,
   signInWithSupabaseEmail,
   signOutFromSupabase,
   signUpWithSupabaseEmail,
@@ -97,6 +98,7 @@ const STORAGE_KEYS = {
   SUPABASE: '@superapp_supabase_config_v1',
   PENDING_DELETES: '@superapp_pending_deletes_v1',
   PENDING_SYNC: '@superapp_pending_sync_v1',
+  LOCAL_MODIFIED_AT: '@superapp_local_modified_at_v1',
 };
 
 type PendingDeleteTable = 'payment_items' | 'card_accounts' | 'incomes' | 'portfolio_holdings';
@@ -180,6 +182,7 @@ interface FinanceContextValue {
   hasPendingCloudSync: boolean;
   syncError: string | null;
   lastSyncedAt: string | null;
+  lastBackupUpdatedAt: string | null;
   monthlySummary: MonthlySummary;
   monthlyIncomeSummary: MonthlyIncomeSummary;
   tenMonthProjection: MonthProjectionPoint[];
@@ -292,6 +295,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [hasPendingCloudSync, setHasPendingCloudSync] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [lastBackupUpdatedAt, setLastBackupUpdatedAt] = useState<string | null>(null);
 
   const isEnvSupabaseConfigured = useMemo(() => Boolean(getEnvSupabaseConfig()), []);
   const supabaseUserRef = useRef<SupabaseUserInfo | null>(supabaseUser);
@@ -300,6 +304,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [supabaseUser]);
 
   const hasPendingSyncRef = useRef(false);
+  const localModifiedAtRef = useRef<number>(0);
   const pendingDeletesRef = useRef<PendingDeletesMap>({ ...EMPTY_PENDING_DELETES });
   const isSyncingCloudRef = useRef(false);
 
@@ -494,41 +499,81 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [supabaseClient, queueOfflineDeletes, setPendingSyncFlag]
   );
 
-  const persistItemsLocally = useCallback(async (nextItems: PaymentItem[]) => {
-    itemsRef.current = nextItems;
+  const persistLocalModifiedAt = useCallback(async (timestampMs: number) => {
+    localModifiedAtRef.current = timestampMs;
+    if (timestampMs > 0) {
+      setLastBackupUpdatedAt(new Date(timestampMs).toISOString());
+    }
     try {
-      await AsyncStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(nextItems));
+      if (timestampMs > 0) {
+        await AsyncStorage.setItem(STORAGE_KEYS.LOCAL_MODIFIED_AT, String(timestampMs));
+      } else {
+        await AsyncStorage.removeItem(STORAGE_KEYS.LOCAL_MODIFIED_AT);
+      }
     } catch {
       // Ignore storage quota errors gracefully
     }
   }, []);
 
-  const persistCardsLocally = useCallback(async (nextCards: CardAccount[]) => {
-    cardsRef.current = nextCards;
-    try {
-      await AsyncStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(nextCards));
-    } catch {
-      // Ignore storage quota errors gracefully
-    }
-  }, []);
+  const persistItemsLocally = useCallback(
+    async (nextItems: PaymentItem[], touchModified = true) => {
+      itemsRef.current = nextItems;
+      if (touchModified) {
+        void persistLocalModifiedAt(Date.now());
+      }
+      try {
+        await AsyncStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(nextItems));
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+    },
+    [persistLocalModifiedAt]
+  );
 
-  const persistIncomesLocally = useCallback(async (nextIncomes: IncomeItem[]) => {
-    incomesRef.current = nextIncomes;
-    try {
-      await AsyncStorage.setItem(STORAGE_KEYS.INCOMES, JSON.stringify(nextIncomes));
-    } catch {
-      // Ignore storage quota errors gracefully
-    }
-  }, []);
+  const persistCardsLocally = useCallback(
+    async (nextCards: CardAccount[], touchModified = true) => {
+      cardsRef.current = nextCards;
+      if (touchModified) {
+        void persistLocalModifiedAt(Date.now());
+      }
+      try {
+        await AsyncStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(nextCards));
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+    },
+    [persistLocalModifiedAt]
+  );
 
-  const persistPortfolioLocally = useCallback(async (nextHoldings: PortfolioHolding[]) => {
-    portfolioHoldingsRef.current = nextHoldings;
-    try {
-      await AsyncStorage.setItem(STORAGE_KEYS.PORTFOLIO, JSON.stringify(nextHoldings));
-    } catch {
-      // Ignore storage quota errors gracefully
-    }
-  }, []);
+  const persistIncomesLocally = useCallback(
+    async (nextIncomes: IncomeItem[], touchModified = true) => {
+      incomesRef.current = nextIncomes;
+      if (touchModified) {
+        void persistLocalModifiedAt(Date.now());
+      }
+      try {
+        await AsyncStorage.setItem(STORAGE_KEYS.INCOMES, JSON.stringify(nextIncomes));
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+    },
+    [persistLocalModifiedAt]
+  );
+
+  const persistPortfolioLocally = useCallback(
+    async (nextHoldings: PortfolioHolding[], touchModified = true) => {
+      portfolioHoldingsRef.current = nextHoldings;
+      if (touchModified) {
+        void persistLocalModifiedAt(Date.now());
+      }
+      try {
+        await AsyncStorage.setItem(STORAGE_KEYS.PORTFOLIO, JSON.stringify(nextHoldings));
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+    },
+    [persistLocalModifiedAt]
+  );
 
   const persistPortfolioLastSyncLocally = useCallback(async (isoTimestamp: string | null) => {
     portfolioLastSyncRef.current = isoTimestamp;
@@ -567,7 +612,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       try {
         await flushPendingDeletes(uid);
 
-        const allowLocalPush = Boolean(overrideData) || hasPendingSyncRef.current;
+        const forceLocalOverwrite = Boolean(overrideData);
         const merged = await syncAllModulesWithSupabase(
           supabaseClient,
           uid,
@@ -577,7 +622,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             incomes: overrideData?.incomes ?? incomesRef.current,
             portfolioHoldings: overrideData?.portfolioHoldings ?? portfolioHoldingsRef.current,
           },
-          allowLocalPush
+          localModifiedAtRef.current,
+          forceLocalOverwrite
         );
 
         setItems(merged.paymentItems);
@@ -585,10 +631,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setIncomes(merged.incomes);
         setPortfolioHoldings(merged.portfolioHoldings);
         await Promise.all([
-          persistItemsLocally(merged.paymentItems),
-          persistCardsLocally(merged.cards),
-          persistIncomesLocally(merged.incomes),
-          persistPortfolioLocally(merged.portfolioHoldings),
+          persistItemsLocally(merged.paymentItems, false),
+          persistCardsLocally(merged.cards, false),
+          persistIncomesLocally(merged.incomes, false),
+          persistPortfolioLocally(merged.portfolioHoldings, false),
+          persistLocalModifiedAt(merged.effectiveTimestampMs),
           setPendingSyncFlag(false),
         ]);
 
@@ -611,6 +658,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       persistCardsLocally,
       persistIncomesLocally,
       persistPortfolioLocally,
+      persistLocalModifiedAt,
       setPendingSyncFlag,
     ]
   );
@@ -633,6 +681,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           rawSupabase,
           rawPendingDeletes,
           rawPendingSync,
+          rawLocalModifiedAt,
         ] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.ITEMS),
           AsyncStorage.getItem(STORAGE_KEYS.CARDS),
@@ -645,6 +694,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           AsyncStorage.getItem(STORAGE_KEYS.SUPABASE),
           AsyncStorage.getItem(STORAGE_KEYS.PENDING_DELETES),
           AsyncStorage.getItem(STORAGE_KEYS.PENDING_SYNC),
+          AsyncStorage.getItem(STORAGE_KEYS.LOCAL_MODIFIED_AT),
         ]);
 
         if (cancelled) return;
@@ -797,6 +847,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const initialPending = rawPendingSync === '1' || hasDeletes;
         hasPendingSyncRef.current = initialPending;
         setHasPendingCloudSync(initialPending);
+
+        const parsedLocalMod = rawLocalModifiedAt ? Number(rawLocalModifiedAt) : 0;
+        if (Number.isFinite(parsedLocalMod) && parsedLocalMod > 0) {
+          localModifiedAtRef.current = parsedLocalMod;
+          setLastBackupUpdatedAt(new Date(parsedLocalMod).toISOString());
+        } else {
+          localModifiedAtRef.current = 0;
+        }
       } finally {
         if (!cancelled) {
           setIsHydrated(true);
@@ -934,7 +992,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             );
             if (!cancelled) {
               setItems(fresh);
-              await persistItemsLocally(fresh);
+              await persistItemsLocally(fresh, false);
+              const maxRemoteMs = getMaxRecordsTimestampMs(fresh);
+              if (maxRemoteMs > localModifiedAtRef.current) {
+                await persistLocalModifiedAt(maxRemoteMs);
+              }
               setSupabaseStatus('synced');
               setLastSyncedAt(new Date().toISOString());
             }
@@ -953,7 +1015,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             );
             if (!cancelled) {
               setCards(fresh);
-              await persistCardsLocally(fresh);
+              await persistCardsLocally(fresh, false);
+              const maxRemoteMs = getMaxRecordsTimestampMs(fresh);
+              if (maxRemoteMs > localModifiedAtRef.current) {
+                await persistLocalModifiedAt(maxRemoteMs);
+              }
               setSupabaseStatus('synced');
               setLastSyncedAt(new Date().toISOString());
             }
@@ -972,7 +1038,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             );
             if (!cancelled) {
               setIncomes(fresh);
-              await persistIncomesLocally(fresh);
+              await persistIncomesLocally(fresh, false);
+              const maxRemoteMs = getMaxRecordsTimestampMs(fresh);
+              if (maxRemoteMs > localModifiedAtRef.current) {
+                await persistLocalModifiedAt(maxRemoteMs);
+              }
               setSupabaseStatus('synced');
               setLastSyncedAt(new Date().toISOString());
             }
@@ -991,7 +1061,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             );
             if (!cancelled) {
               setPortfolioHoldings(fresh);
-              await persistPortfolioLocally(fresh);
+              await persistPortfolioLocally(fresh, false);
+              const maxRemoteMs = getMaxRecordsTimestampMs(fresh);
+              if (maxRemoteMs > localModifiedAtRef.current) {
+                await persistLocalModifiedAt(maxRemoteMs);
+              }
               setSupabaseStatus('synced');
               setLastSyncedAt(new Date().toISOString());
             }
@@ -1023,6 +1097,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     persistCardsLocally,
     persistIncomesLocally,
     persistPortfolioLocally,
+    persistLocalModifiedAt,
   ]);
 
   const shiftSelectedMonth = useCallback((delta: number) => {
@@ -2503,6 +2578,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     hasPendingCloudSync,
     syncError,
     lastSyncedAt,
+    lastBackupUpdatedAt,
     monthlySummary,
     monthlyIncomeSummary,
     tenMonthProjection,
