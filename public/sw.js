@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finansal-tablo-shell-v2';
+const CACHE_NAME = 'finansal-tablo-shell-v3';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',
@@ -38,38 +38,42 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
 
-  // Navigation requests: network-first with offline cached shell fallback
-  if (request.mode === 'navigate') {
+  // Navigation requests & JS bundles: network-first so mobile/tablet web always gets the latest deployment
+  if (request.mode === 'navigate' || url.pathname.startsWith('/_expo/') || url.pathname.endsWith('.json')) {
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => {});
+            const cacheKey = request.mode === 'navigate' ? '/' : request;
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy)).catch(() => {});
           }
           return response;
         })
         .catch(async () => {
-          const cachedRoot = await caches.match('/');
-          if (cachedRoot) return cachedRoot;
-          const cachedIndex = await caches.match('/index.html');
-          if (cachedIndex) return cachedIndex;
-          return new Response('Çevrimdışı modda sayfa bulunamadı.', {
-            status: 503,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-          });
+          if (request.mode === 'navigate') {
+            const cachedRoot = await caches.match('/');
+            if (cachedRoot) return cachedRoot;
+            const cachedIndex = await caches.match('/index.html');
+            if (cachedIndex) return cachedIndex;
+            return new Response('Çevrimdışı modda sayfa bulunamadı.', {
+              status: 503,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            });
+          }
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          return new Response('', { status: 503 });
         })
     );
     return;
   }
 
-  // Static JS/CSS/font/image bundles: cache-first for instant offline startup
+  // Static image/icon assets: cache-first
   if (
-    url.pathname.startsWith('/_expo/') ||
     url.pathname.startsWith('/assets/') ||
     url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.ico') ||
-    url.pathname.endsWith('.json')
+    url.pathname.endsWith('.ico')
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {

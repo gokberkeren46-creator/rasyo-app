@@ -292,9 +292,24 @@ function sanitizeStringArray(raw: unknown): string[] {
 }
 
 function mapRowToPaymentItem(row: SupabasePaymentRow): PaymentItem {
-  const subEntries = Array.isArray(row.sub_entries)
+  const monthlyAmounts = sanitizeNumberMap(row.monthly_amounts);
+  const rawSubs = Array.isArray(row.sub_entries)
     ? (row.sub_entries as SubPaymentEntry[])
     : undefined;
+  let subEntries = rawSubs;
+  if (rawSubs && rawSubs.length === 1 && monthlyAmounts && Object.keys(monthlyAmounts).length > 0) {
+    const first = rawSubs[0];
+    const schedKeys = Object.keys(monthlyAmounts).sort();
+    subEntries = [
+      {
+        ...first,
+        startMonth: schedKeys[0] ?? row.start_month,
+        totalInstallments: schedKeys.length,
+        monthlyAmount: Number(row.monthly_amount) || first.monthlyAmount,
+        months: { ...monthlyAmounts },
+      },
+    ];
+  }
 
   return {
     id: row.id,
@@ -309,7 +324,7 @@ function mapRowToPaymentItem(row: SupabasePaymentRow): PaymentItem {
         : undefined,
     dueNote: row.due_note ?? undefined,
     monthlyAmount: Number(row.monthly_amount) || 0,
-    monthlyAmounts: sanitizeNumberMap(row.monthly_amounts),
+    monthlyAmounts,
     subEntries,
     totalAmount: Number(row.total_amount) || 0,
     totalInstallments: Number(row.total_installments) || 1,
@@ -345,6 +360,7 @@ function mapPaymentItemToRow(item: PaymentItem, userId: string): Record<string, 
     notes: item.notes ?? null,
     is_archived: Boolean(item.isArchived),
     created_at: item.createdAt,
+    updated_at: item.updatedAt ?? item.createdAt,
   };
 }
 
@@ -394,6 +410,7 @@ function mapCardAccountToRow(card: CardAccount, userId: string): Record<string, 
     iban: card.iban ?? null,
     card_color: card.cardColor ?? null,
     created_at: card.createdAt,
+    updated_at: card.updatedAt ?? card.createdAt,
   };
 }
 
@@ -432,6 +449,7 @@ function mapIncomeItemToRow(inc: IncomeItem, userId: string): Record<string, unk
     received_months: inc.receivedMonths,
     notes: inc.notes ?? null,
     created_at: inc.createdAt,
+    updated_at: inc.updatedAt ?? inc.createdAt,
   };
 }
 
@@ -479,6 +497,7 @@ function mapPortfolioHoldingToRow(
     price_updated_at: holding.priceUpdatedAt ?? null,
     source: holding.source ?? null,
     created_at: holding.createdAt,
+    updated_at: holding.updatedAt ?? holding.createdAt,
   };
 }
 
@@ -668,8 +687,16 @@ async function mergeAndPushTable<T extends SyncableRecord>(
   userId: string,
   remoteList: T[],
   localList: T[],
-  toRow: (item: T, uid: string) => Record<string, unknown>
+  toRow: (item: T, uid: string) => Record<string, unknown>,
+  allowLocalPush = false
 ): Promise<T[]> {
+  // When remote cloud has data and this device has no unpushed offline changes,
+  // treat remote cloud backup as the authoritative source of truth so deleted
+  // or stale local records on phones/tablets never resurrect or overwrite cloud data.
+  if (remoteList.length > 0 && !allowLocalPush) {
+    return remoteList;
+  }
+
   const mergedMap = new Map<string, T>();
   for (const remote of remoteList) {
     mergedMap.set(remote.id, remote);
@@ -723,7 +750,8 @@ function areAllUntouchedDefaultCards(cards: CardAccount[]): boolean {
 export async function syncAllModulesWithSupabase(
   client: SupabaseClient,
   userId: string,
-  localData: AllModulesData
+  localData: AllModulesData,
+  allowLocalPush = false
 ): Promise<AllModulesData> {
   const [remotePayments, remoteCards, remoteIncomes, remotePortfolio] = await Promise.all([
     fetchPaymentsFromSupabase(client, userId),
@@ -744,7 +772,8 @@ export async function syncAllModulesWithSupabase(
       userId,
       remotePayments,
       localData.paymentItems,
-      mapPaymentItemToRow
+      mapPaymentItemToRow,
+      allowLocalPush
     ),
     mergeAndPushTable(
       client,
@@ -752,7 +781,8 @@ export async function syncAllModulesWithSupabase(
       userId,
       remoteCards,
       effectiveLocalCards,
-      mapCardAccountToRow
+      mapCardAccountToRow,
+      allowLocalPush
     ),
     mergeAndPushTable(
       client,
@@ -760,7 +790,8 @@ export async function syncAllModulesWithSupabase(
       userId,
       remoteIncomes,
       localData.incomes,
-      mapIncomeItemToRow
+      mapIncomeItemToRow,
+      allowLocalPush
     ),
     mergeAndPushTable(
       client,
@@ -768,7 +799,8 @@ export async function syncAllModulesWithSupabase(
       userId,
       remotePortfolio,
       localData.portfolioHoldings,
-      mapPortfolioHoldingToRow
+      mapPortfolioHoldingToRow,
+      allowLocalPush
     ),
   ]);
 

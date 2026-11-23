@@ -567,12 +567,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       try {
         await flushPendingDeletes(uid);
 
-        const merged = await syncAllModulesWithSupabase(supabaseClient, uid, {
-          paymentItems: overrideData?.paymentItems ?? itemsRef.current,
-          cards: overrideData?.cards ?? cardsRef.current,
-          incomes: overrideData?.incomes ?? incomesRef.current,
-          portfolioHoldings: overrideData?.portfolioHoldings ?? portfolioHoldingsRef.current,
-        });
+        const allowLocalPush = Boolean(overrideData) || hasPendingSyncRef.current;
+        const merged = await syncAllModulesWithSupabase(
+          supabaseClient,
+          uid,
+          {
+            paymentItems: overrideData?.paymentItems ?? itemsRef.current,
+            cards: overrideData?.cards ?? cardsRef.current,
+            incomes: overrideData?.incomes ?? incomesRef.current,
+            portfolioHoldings: overrideData?.portfolioHoldings ?? portfolioHoldingsRef.current,
+          },
+          allowLocalPush
+        );
 
         setItems(merged.paymentItems);
         setCards(merged.cards);
@@ -1212,6 +1218,30 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       const nextItems = itemsRef.current.map((item) => {
         if (item.id !== id) return item;
+        const nextMonthlyAmounts =
+          'monthlyAmounts' in input ? input.monthlyAmounts : item.monthlyAmounts;
+        const nextStartMonth = input.startMonth ?? item.startMonth;
+        const nextMonthlyAmount =
+          input.monthlyAmount !== undefined ? Number(input.monthlyAmount) || 0 : item.monthlyAmount;
+        let nextSubs = item.subEntries;
+        if (
+          nextSubs &&
+          nextSubs.length === 1 &&
+          nextMonthlyAmounts &&
+          Object.keys(nextMonthlyAmounts).length > 0
+        ) {
+          const schedKeys = Object.keys(nextMonthlyAmounts).sort();
+          nextSubs = [
+            {
+              ...nextSubs[0],
+              title: input.title !== undefined ? input.title.trim() : nextSubs[0].title,
+              startMonth: schedKeys[0] ?? nextStartMonth,
+              totalInstallments: schedKeys.length,
+              monthlyAmount: nextMonthlyAmount,
+              months: { ...nextMonthlyAmounts },
+            },
+          ];
+        }
         const merged: PaymentItem = {
           ...item,
           ...input,
@@ -1219,6 +1249,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           cardName: input.cardName !== undefined ? input.cardName.trim() || 'Genel' : item.cardName,
           notes: input.notes !== undefined ? input.notes.trim() || undefined : item.notes,
           paidMonths: input.paidMonths ? Array.from(new Set(input.paidMonths)) : item.paidMonths,
+          subEntries: nextSubs,
           updatedAt: nowIso,
         };
         updatedTarget = merged;
