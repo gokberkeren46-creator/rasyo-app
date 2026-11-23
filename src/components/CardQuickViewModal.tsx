@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
 import { getThemeColors } from '../theme/colors';
 import {
@@ -15,7 +15,35 @@ import {
   maskCardNumber,
   sanitizeCardDigits,
 } from '../utils/cardFormat';
+import {
+  addMonths,
+  buildMonthlyAmountsMap,
+  formatCurrency,
+  formatMonthLabel,
+  getCardDueMonthShift,
+  getCurrentMonthKey,
+} from '../utils/installmentMath';
 import { BankLogo, CardNetworkBadge } from './BankBrandLogos';
+
+function normalizeAccountLookupKey(raw: string): string {
+  return raw
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'i')
+    .replace(/ı/g, 'i')
+    .replace(/Ş/g, 's')
+    .replace(/ş/g, 's')
+    .replace(/Ğ/g, 'g')
+    .replace(/ğ/g, 'g')
+    .replace(/Ü/g, 'u')
+    .replace(/ü/g, 'u')
+    .replace(/Ö/g, 'o')
+    .replace(/ö/g, 'o')
+    .replace(/Ç/g, 'c')
+    .replace(/ç/g, 'c')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
 
 const DEFAULT_CARD_COLOR = CARD_COLOR_PRESETS[0].hex;
 
@@ -37,7 +65,7 @@ const CardQuickViewBody: React.FC<{
   onEdit?: (card: CardAccount) => void;
   editLabel: string;
 }> = ({ card, onClose, onEdit, editLabel }) => {
-  const { themeMode } = useFinance();
+  const { themeMode, items } = useFinance();
   const colors = getThemeColors(themeMode);
 
   const [revealed, setRevealed] = useState(false);
@@ -81,6 +109,233 @@ const CardQuickViewBody: React.FC<{
   const bgHex =
     card.cardColor || BANK_META_MAP[effectiveBankKey]?.brandColor || DEFAULT_CARD_COLOR;
 
+  const { monthlyRows, totalRemainingUnpaid, unpaidMonthCount, hasRecurringProjection } = useMemo(() => {
+    const targetKey = normalizeAccountLookupKey(card.name);
+    const currentMonth = getCurrentMonthKey();
+
+    type DetailEntry = { title: string; amount: number; isPaid: boolean };
+    const monthMap = new Map<
+      string,
+      {
+        monthKey: string;
+        totalAmount: number;
+        unpaidAmount: number;
+        hasUnpaid: boolean;
+        details: DetailEntry[];
+      }
+    >();
+    let recurringDetected = false;
+
+    const addMonthDetail = (displayMonth: string, detail: DetailEntry) => {
+      const existing = monthMap.get(displayMonth) ?? {
+        monthKey: displayMonth,
+        totalAmount: 0,
+        unpaidAmount: 0,
+        hasUnpaid: false,
+        details: [],
+      };
+      existing.totalAmount = Math.round((existing.totalAmount + detail.amount) * 100) / 100;
+      if (!detail.isPaid) {
+        existing.unpaidAmount = Math.round((existing.unpaidAmount + detail.amount) * 100) / 100;
+        existing.hasUnpaid = true;
+      }
+      existing.details.push(detail);
+      monthMap.set(displayMonth, existing);
+    };
+
+    for (const item of items) {
+      if (item.isArchived) continue;
+      const matches =
+        normalizeAccountLookupKey(item.cardName) === targetKey ||
+        normalizeAccountLookupKey(item.title) === targetKey;
+      if (!matches) continue;
+
+      const shift = getCardDueMonthShift(item);
+
+      if (item.type === 'recurring') {
+        if (item.monthlyAmount <= 0) continue;
+        recurringDetected = true;
+        for (let offset = 0; offset < 12; offset += 1) {
+          const displayMonth = addMonths(currentMonth, offset);
+          const storageMonth = shift > 0 ? addMonths(displayMonth, -shift) : displayMonth;
+          if (storageMonth < item.startMonth) continue;
+          const isPaid = item.paidMonths.includes(storageMonth);
+          addMonthDetail(displayMonth, {
+            title: `${item.title} (Sabit)`,
+            amount: item.monthlyAmount,
+            isPaid,
+          });
+        }
+        continue;
+      }
+
+      const schedule = buildMonthlyAmountsMap(item);
+      for (const [storageMonth, amount] of Object.entries(schedule)) {
+        if (!Number.isFinite(amount) || amount <= 0) continue;
+        const displayMonth = shift > 0 ? addMonths(storageMonth, shift) : storageMonth;
+        if (displayMonth < currentMonth) continue;
+
+        const isPaid = item.paidMonths.includes(storageMonth);
+        const activeSubs = (item.subEntries ?? []).filter(
+          (sub) => (sub.months?.[storageMonth] ?? 0) > 0
+        );
+
+        if (activeSubs.length > 0) {
+          for (const sub of activeSubs) {
+            addMonthDetail(displayMonth, {
+              title: sub.title,
+              amount: sub.months[storageMonth],
+              isPaid,
+            });
+          }
+        } else {
+          addMonthDetail(displayMonth, {
+            title: item.title,
+            amount,
+            isPaid,
+          });
+        }
+      }
+    }
+
+    const sortedRows = Array.from(monthMap.values())
+      .map((row) => ({
+        ...row,
+        isAllPaid: !row.hasUnpaid,
+      }))
+      .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+
+    const remainingSum = sortedRows.reduce((sum, r) => sum + r.unpaidAmount, 0);
+    const pendingMonths = sortedRows.filter((r) => r.unpaidAmount > 0).length;
+
+    return {
+      monthlyRows: sortedRows,
+      totalRemainingUnpaid: Math.round(remainingSum * 100) / 100,
+      unpaidMonthCount: pendingMonths,
+      hasRecurringProjection: recurringDetected,
+    };
+  }, [card.name, items]);
+
+  const scheduleSection = (
+    <View
+      style={[
+        styles.scheduleSection,
+        { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.scheduleHeaderRow}>
+        <View style={styles.scheduleTitleWrap}>
+          <Text style={[styles.scheduleTitle, { color: colors.text }]}>
+            📅 Gelecek Aylık Borç Takvimi
+          </Text>
+          {hasRecurringProjection ? (
+            <Text style={[styles.scheduleHint, { color: colors.textMuted }]}>
+              Sabit ödemeler önümüzdeki 12 ay üzerinden gösterilir
+            </Text>
+          ) : null}
+        </View>
+        <View
+          style={[
+            styles.scheduleSummaryPill,
+            {
+              backgroundColor:
+                totalRemainingUnpaid > 0 ? colors.primarySoft : colors.successSoft,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.scheduleSummaryText,
+              { color: totalRemainingUnpaid > 0 ? colors.primary : colors.success },
+            ]}
+          >
+            {unpaidMonthCount > 0
+              ? `${unpaidMonthCount} ay • ${formatCurrency(totalRemainingUnpaid)}`
+              : '0 ₺ Kalan'}
+          </Text>
+        </View>
+      </View>
+
+      {monthlyRows.length === 0 ? (
+        <View style={[styles.emptyScheduleBox, { backgroundColor: colors.successSoft }]}>
+          <Text style={[styles.emptyScheduleText, { color: colors.success }]}>
+            🎉 Bu hesap için bu ay ve gelecek aylarda bekleyen borç bulunmuyor.
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.scheduleList}>
+          {monthlyRows.map((row) => (
+            <View
+              key={row.monthKey}
+              style={[
+                styles.scheduleRow,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: row.isAllPaid ? colors.success : colors.border,
+                },
+              ]}
+            >
+              <View style={styles.scheduleRowLeft}>
+                <View style={styles.scheduleMonthTop}>
+                  <Text style={[styles.scheduleMonthLabel, { color: colors.text }]}>
+                    {formatMonthLabel(row.monthKey, false)}
+                  </Text>
+                  <Text style={[styles.scheduleDueDay, { color: colors.textMuted }]}>
+                    • Ayın {card.dueDay}&apos;i
+                  </Text>
+                </View>
+
+                {row.details.length > 0 && (
+                  <View style={styles.scheduleDetailsList}>
+                    {row.details.map((d, idx) => (
+                      <Text
+                        key={`${row.monthKey}_${idx}`}
+                        style={[styles.scheduleDetailText, { color: colors.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        • {d.title}: {formatCurrency(d.amount)}
+                      </Text>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.scheduleRowRight}>
+                <Text
+                  style={[
+                    styles.scheduleAmountText,
+                    { color: row.isAllPaid ? colors.success : colors.text },
+                  ]}
+                >
+                  {formatCurrency(row.totalAmount)}
+                </Text>
+                <View
+                  style={[
+                    styles.scheduleStatusBadge,
+                    {
+                      backgroundColor: row.isAllPaid
+                        ? colors.successSoft
+                        : colors.warningSoft,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.scheduleStatusText,
+                      { color: row.isAllPaid ? colors.success : colors.warning },
+                    ]}
+                  >
+                    {row.isAllPaid ? '✅ Ödendi' : '⏳ Bekliyor'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <View style={styles.backdrop}>
         <View
@@ -93,7 +348,9 @@ const CardQuickViewBody: React.FC<{
             <View style={styles.headerTitleWrap}>
               <Text style={[styles.modalTitle, { color: colors.text }]}>{card.name}</Text>
               <Text style={[styles.modalSubtitle, { color: colors.textMuted }]}>
-                Alışverişlerde tek tıkla kopyalamak için kart bilgileri
+                {card.isLoan
+                  ? 'Kredi ödeme takvimi ve gelecek aylardaki taksitler'
+                  : 'Kart bilgileri ve gelecek aylardaki tüm borç takvimi'}
               </Text>
             </View>
             <Pressable
@@ -104,7 +361,11 @@ const CardQuickViewBody: React.FC<{
             </Pressable>
           </View>
 
-          <View style={styles.quickViewBody}>
+          <ScrollView
+            style={styles.scrollBody}
+            contentContainerStyle={styles.quickViewBody}
+            showsVerticalScrollIndicator={false}
+          >
             {modalToast && (
               <View style={[styles.toastBanner, { backgroundColor: colors.successSoft }]}>
                 <Text style={[styles.toastBannerText, { color: colors.success }]}>
@@ -113,8 +374,12 @@ const CardQuickViewBody: React.FC<{
               </View>
             )}
 
-            {/* Visual Digital Card */}
-            <View style={[styles.visualCard, { backgroundColor: bgHex }]}>
+            {/* If Loan or Card without PAN/CVV, show monthly schedule right at the top */}
+            {(card.isLoan || !hasAnyCopyData) && scheduleSection}
+
+            {/* Visual Digital Card (Credit cards only) */}
+            {!card.isLoan && (
+              <View style={[styles.visualCard, { backgroundColor: bgHex }]}>
               <View style={styles.visualCardTop}>
                 <View style={styles.visualCardBrand}>
                   <BankLogo
@@ -174,8 +439,9 @@ const CardQuickViewBody: React.FC<{
                 </View>
               </View>
             </View>
+            )}
 
-            {!hasAnyCopyData && (
+            {!card.isLoan && !hasAnyCopyData && (
               <View style={[styles.missingInfoBox, { backgroundColor: colors.warningSoft }]}>
                 <Text style={[styles.missingInfoText, { color: colors.warning }]}>
                   🔐 Bu kart için henüz kart numarası / SKT / CVV kaydedilmedi. Aşağıdaki
@@ -185,7 +451,7 @@ const CardQuickViewBody: React.FC<{
             )}
 
             {/* 1-Click Checkout Copy Actions */}
-            {hasAnyCopyData && (
+            {!card.isLoan && hasAnyCopyData && (
               <View style={styles.quickCopyGrid}>
                 {rawDigits ? (
                   <Pressable
@@ -374,7 +640,47 @@ const CardQuickViewBody: React.FC<{
                 </View>
               </View>
             )}
-          </View>
+
+            {card.isLoan && card.iban ? (
+              <View style={styles.quickCopySecondaryRow}>
+                <Pressable
+                  onPress={() =>
+                    void handleCopy('qv_iban_' + card.id, card.iban ?? '', 'IBAN')
+                  }
+                  style={[
+                    styles.quickCopyChipBtn,
+                    {
+                      backgroundColor:
+                        copiedKey === 'qv_iban_' + card.id
+                          ? colors.successSoft
+                          : colors.surfaceElevated,
+                      borderColor:
+                        copiedKey === 'qv_iban_' + card.id
+                          ? colors.success
+                          : colors.borderStrong,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.quickCopyChipText,
+                      {
+                        color:
+                          copiedKey === 'qv_iban_' + card.id ? colors.success : colors.text,
+                      },
+                    ]}
+                  >
+                    {copiedKey === 'qv_iban_' + card.id
+                      ? '✓ IBAN Kopyalandı'
+                      : '📋 IBAN Kopyala'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* For credit cards that have vault info, show monthly schedule right below copy actions */}
+            {!card.isLoan && hasAnyCopyData && scheduleSection}
+          </ScrollView>
 
           <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
             {onEdit && (
@@ -389,7 +695,11 @@ const CardQuickViewBody: React.FC<{
                 ]}
               >
                 <Text style={[styles.cancelBtnText, { color: colors.textSecondary }]}>
-                  {hasAnyCopyData ? editLabel : '✏️ Kart Bilgilerini Ekle'}
+                  {card.isLoan
+                    ? editLabel
+                    : hasAnyCopyData
+                      ? editLabel
+                      : '✏️ Kart Bilgilerini Ekle'}
                 </Text>
               </Pressable>
             )}
@@ -443,10 +753,14 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
-    maxWidth: 540,
+    maxWidth: 560,
+    maxHeight: '90%',
     borderRadius: 20,
     borderWidth: 1,
     overflow: 'hidden',
+  },
+  scrollBody: {
+    flexGrow: 0,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -613,6 +927,103 @@ const styles = StyleSheet.create({
   quickCopyChipText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  scheduleSection: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 12,
+  },
+  scheduleHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  scheduleTitleWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  scheduleTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  scheduleHint: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  scheduleSummaryPill: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  scheduleSummaryText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  emptyScheduleBox: {
+    borderRadius: 12,
+    padding: 12,
+  },
+  emptyScheduleText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  scheduleList: {
+    gap: 8,
+  },
+  scheduleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  scheduleRowLeft: {
+    flex: 1,
+    gap: 4,
+  },
+  scheduleMonthTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  scheduleMonthLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  scheduleDueDay: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  scheduleDetailsList: {
+    gap: 2,
+  },
+  scheduleDetailText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  scheduleRowRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  scheduleAmountText: {
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  scheduleStatusBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  scheduleStatusText: {
+    fontSize: 10.5,
+    fontWeight: '800',
   },
   modalFooter: {
     flexDirection: 'row',

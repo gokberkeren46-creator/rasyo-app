@@ -1199,7 +1199,10 @@ export const CardsScreen: React.FC = () => {
                   },
                 ]}
               >
-                <View style={styles.accountTop}>
+                <Pressable
+                  onPress={() => setQuickViewCardId(card.id)}
+                  style={({ pressed }) => [styles.accountTop, pressed && { opacity: 0.78 }]}
+                >
                   <View style={styles.accountTitleWrap}>
                     <BankLogo
                       bankKey={effectiveBankKey}
@@ -1248,7 +1251,7 @@ export const CardsScreen: React.FC = () => {
                       </Text>
                     </View>
                   </View>
-                </View>
+                </Pressable>
 
                 {/* Quick-Access Card Number Strip for Credit Cards */}
                 {!card.isLoan &&
@@ -1369,10 +1372,11 @@ export const CardsScreen: React.FC = () => {
                   </View>
                 ) : null}
 
-                <View
-                  style={[
+                <Pressable
+                  onPress={() => setQuickViewCardId(card.id)}
+                  style={({ pressed }) => [
                     styles.datesBox,
-                    { backgroundColor: kindPalette.innerBg },
+                    { backgroundColor: kindPalette.innerBg, opacity: pressed ? 0.8 : 1 },
                   ]}
                 >
                   {card.isLoan ? (
@@ -1407,9 +1411,12 @@ export const CardsScreen: React.FC = () => {
                       </Text>
                     </>
                   )}
-                </View>
+                </Pressable>
 
-                <View style={styles.debtRow}>
+                <Pressable
+                  onPress={() => setQuickViewCardId(card.id)}
+                  style={({ pressed }) => [styles.debtRow, pressed && { opacity: 0.78 }]}
+                >
                   <Text style={[styles.debtLabel, { color: colors.textMuted }]}>
                     {debt > 0 || !hasAnyActiveObligation
                       ? '💳 Kalan Toplam Borç:'
@@ -1429,27 +1436,25 @@ export const CardsScreen: React.FC = () => {
                         ? `${formatCurrency(recurringDebt)} / ay`
                         : '🎉 Aktif borç yok (0 ₺)'}
                   </Text>
-                </View>
+                </Pressable>
 
                 <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
                   <View style={styles.footerLeftActions}>
-                    {!card.isLoan && hasCardVault && (
-                      <Pressable
-                        onPress={() => setQuickViewCardId(card.id)}
-                        style={({ pressed }) => [
-                          styles.actionBtn,
-                          {
-                            backgroundColor: colors.primarySoft,
-                            borderColor: 'transparent',
-                            opacity: pressed ? 0.8 : 1,
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.actionBtnText, { color: colors.primary }]}>
-                          👁️ Kartı Aç
-                        </Text>
-                      </Pressable>
-                    )}
+                    <Pressable
+                      onPress={() => setQuickViewCardId(card.id)}
+                      style={({ pressed }) => [
+                        styles.actionBtn,
+                        {
+                          backgroundColor: colors.primarySoft,
+                          borderColor: 'transparent',
+                          opacity: pressed ? 0.8 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.actionBtnText, { color: colors.primary }]}>
+                        {!card.isLoan && hasCardVault ? '👁️ Kart & Borçlar' : '📅 Borç Takvimi'}
+                      </Text>
+                    </Pressable>
 
                     <Pressable
                       onPress={() => openEditCard(card)}
