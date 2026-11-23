@@ -15,6 +15,7 @@ import {
   formatMonthLabel,
   getCurrentMonthKey,
   getItemMonthSnapshot,
+  getVisibleSubEntriesForMonth,
 } from '../utils/installmentMath';
 import { BankLogo, CardNetworkBadge, resolveCardBranding } from './BankBrandLogos';
 import { MatrixCellModal } from './MatrixCellModal';
@@ -884,7 +885,9 @@ export const NextGenPaymentTable: React.FC<NextGenPaymentTableProps> = ({
                 </View>
 
                 {/* Expandable Inline Drawer */}
-                {isExpanded && (
+                {isExpanded && (() => {
+                  const visibleSubEntries = getVisibleSubEntriesForMonth(item, selectedMonth);
+                  return (
                   <View
                     style={[
                       styles.drawerBox,
@@ -894,14 +897,14 @@ export const NextGenPaymentTable: React.FC<NextGenPaymentTableProps> = ({
                       },
                     ]}
                   >
-                    {item.subEntries && item.subEntries.length > 0 && (
+                    {visibleSubEntries.length > 0 && (
                       <View style={styles.subEntriesWrap}>
                         <Text
                           style={[styles.drawerSectionTitle, { color: colors.textSecondary }]}
                         >
                           Alt Harcama / Taksit Kalemleri
                         </Text>
-                        {item.subEntries.map((sub) => (
+                        {visibleSubEntries.map((sub) => (
                           <View
                             key={sub.id}
                             style={[
@@ -1018,7 +1021,8 @@ export const NextGenPaymentTable: React.FC<NextGenPaymentTableProps> = ({
                       )}
                     </View>
                   </View>
-                )}
+                  );
+                })()}
               </View>
             );
           })}

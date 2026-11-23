@@ -9,6 +9,7 @@ import {
   MonthProjectionPoint,
   PaymentFilterType,
   PaymentItem,
+  SubPaymentEntry,
 } from '../types/finance';
 import {
   convertIncomeAmountToTry,
@@ -261,6 +262,26 @@ export function isItemFinishedBeforeMonth(item: PaymentItem, targetMonth: string
   if (snap.endMonth && diffMonths(snap.endMonth, targetMonth) > 0) return true;
   if (item.isLoan && !snap.endMonth) return true;
   return false;
+}
+
+export function getVisibleSubEntriesForMonth(
+  item: PaymentItem,
+  targetMonth: string
+): SubPaymentEntry[] {
+  if (!item.subEntries || item.subEntries.length === 0) return [];
+  const shift = getCardDueMonthShift(item);
+  const effectiveMonth = shift > 0 ? addMonths(targetMonth, -shift) : targetMonth;
+
+  return item.subEntries.filter((sub) => {
+    const activeMonths = Object.keys(sub.months ?? {})
+      .filter((m) => (sub.months?.[m] ?? 0) > 0)
+      .sort();
+    const lastMonth =
+      activeMonths.length > 0
+        ? activeMonths[activeMonths.length - 1]
+        : addMonths(sub.startMonth, Math.max(1, sub.totalInstallments) - 1);
+    return diffMonths(lastMonth, effectiveMonth) <= 0;
+  });
 }
 
 export function getMonthlySummary(items: PaymentItem[], targetMonth: string): MonthlySummary {

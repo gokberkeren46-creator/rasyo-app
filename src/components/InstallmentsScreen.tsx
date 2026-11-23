@@ -20,6 +20,7 @@ import {
   formatCurrency,
   formatMonthLabel,
   getItemMonthSnapshot,
+  getVisibleSubEntriesForMonth,
   isItemFinishedBeforeMonth,
 } from '../utils/installmentMath';
 import { AppFooter } from './AppFooter';
@@ -634,6 +635,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
             const branding = resolveCardBranding(item.cardName || item.title, cards);
             const isConfirmingDelete = confirmDeleteId === item.id;
             const kindPalette = getAccountKindPalette(Boolean(item.isLoan), themeMode);
+            const visibleSubEntries = getVisibleSubEntriesForMonth(item, selectedMonth);
 
             return (
               <View
@@ -851,9 +853,9 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
                   </View>
                 )}
 
-                {item.subEntries && item.subEntries.length > 0 && (
+                {visibleSubEntries.length > 0 && (
                   <View style={styles.subEntriesWrap}>
-                    {item.subEntries.map((sub) => (
+                    {visibleSubEntries.map((sub) => (
                       <View
                         key={sub.id}
                         style={[
