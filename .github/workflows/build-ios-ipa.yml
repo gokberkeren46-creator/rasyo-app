@@ -1,0 +1,91 @@
+name: iOS Unsigned IPA Derlemesi
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios-ipa:
+    name: Build Unsigned iOS IPA (Finansal Tablo)
+    runs-on: macos-15
+
+    steps:
+      - name: Depoyu İndir
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 Kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Bağımlılıkları Yükle
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Ortam Değişkenlerini Hazırla (.env)
+        env:
+          SUPA_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPA_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          API_BASE: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
+        run: |
+          touch .env
+          if [ -n "$SUPA_URL" ]; then
+            echo "EXPO_PUBLIC_SUPABASE_URL=$SUPA_URL" >> .env
+          fi
+          if [ -n "$SUPA_KEY" ]; then
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$SUPA_KEY" >> .env
+          fi
+          if [ -n "$API_BASE" ]; then
+            echo "EXPO_PUBLIC_API_BASE_URL=$API_BASE" >> .env
+          fi
+
+      - name: Expo iOS Prebuild (CNG)
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: CocoaPods Kur
+        working-directory: ios
+        run: pod install
+
+      - name: Xcode Release Derlemesi (İmzasız)
+        run: |
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "xcworkspace bulunamadi!"
+            exit 1
+          fi
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Workspace: $WORKSPACE | Scheme: $SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: IPA Paketini Oluştur
+        run: |
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Derlenmis .app bulunamadi!"
+            exit 1
+          fi
+          echo "Bulunan .app: $APP_PATH"
+          mkdir -p ipa_out/Payload
+          cp -R "$APP_PATH" ipa_out/Payload/
+          cd ipa_out
+          zip -qr ../FinansalTablo-unsigned.ipa Payload
+
+      - name: IPA Dosyasını Yükle (Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: FinansalTablo-ios-unsigned-ipa
+          path: FinansalTablo-unsigned.ipa
+          retention-days: 30

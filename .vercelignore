@@ -1,0 +1,10 @@
+*.apk
+uygulama ikonu/
+dist/
+android/
+ios/
+.cxx/
+.expo/
+*.log
+.env
+.env*.local
