@@ -659,7 +659,7 @@ export const PortfolioScreen: React.FC = () => {
               📈 Portföy & Yatırımlar
             </Text>
             <Text style={[styles.pageSubtitle, { color: colors.textMuted }]}>
-              🏛️ TEFAS Fonları & 📊 BIST Hisseleri • ⏰ Hafta içi her gün (Pzt–Cuma) 19:00 TSİ otomatik güncelleme
+              🏛️ Fonlar: Hafta içi 11:00 TSİ • 📊 Hisseler: Hafta içi 10:30–18:30 TSİ (saatlik)
             </Text>
           </View>
 
@@ -736,7 +736,7 @@ export const PortfolioScreen: React.FC = () => {
               <Text style={[styles.syncTimeText, { color: colors.textMuted }]}>
                 {effectiveSyncAt
                   ? `🕒 Son güncelleme: ${formatTimeHHMMSS(effectiveSyncAt)}`
-                  : '⏳ Otomatik: Hafta içi 19:00 TSİ'}
+                  : '⏳ Fon: 11:00 • Hisse: 10:30–18:30 TSİ'}
               </Text>
             </View>
           </View>

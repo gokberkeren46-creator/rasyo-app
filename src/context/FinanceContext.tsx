@@ -86,9 +86,11 @@ import {
   computePortfolioSummary,
   fetchPortfolioQuote,
   generatePortfolioId,
-  msUntilNext19,
+  msUntilNextBistSync,
+  msUntilNextTefasSync,
   normalizePortfolioCode,
-  shouldRunDaily19Sync,
+  shouldRunBistSync,
+  shouldRunTefasSync,
 } from '../utils/portfolioApi';
 
 const STORAGE_KEYS = {
@@ -98,6 +100,8 @@ const STORAGE_KEYS = {
   FX_RATES: '@superapp_fx_rates_v1',
   PORTFOLIO: '@superapp_portfolio_v1',
   PORTFOLIO_LAST_SYNC: '@superapp_portfolio_last_sync_v1',
+  PORTFOLIO_LAST_SYNC_TEFAS: '@superapp_portfolio_last_sync_tefas_v1',
+  PORTFOLIO_LAST_SYNC_BIST: '@superapp_portfolio_last_sync_bist_v1',
   THEME: '@superapp_theme_mode_v2',
   PIN: '@superapp_pin_code_v1',
   SUPABASE: '@superapp_supabase_config_v1',
@@ -315,7 +319,10 @@ interface FinanceContextValue {
     input: Partial<CreatePortfolioHoldingInput>
   ) => Promise<void>;
   deletePortfolioHolding: (id: string) => Promise<void>;
-  refreshPortfolioPrices: (force?: boolean) => Promise<{ updated: number; failed: number }>;
+  refreshPortfolioPrices: (
+    force?: boolean,
+    targetAssetType?: PortfolioAssetType
+  ) => Promise<{ updated: number; failed: number }>;
   refreshExchangeRates: () => Promise<boolean>;
   setManualAznRate: (rate: number | null) => Promise<void>;
   clearAllItems: () => Promise<void>;
@@ -416,6 +423,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     portfolioLastSyncRef.current = portfolioLastSyncAt;
   }, [portfolioLastSyncAt]);
 
+  const tefasLastSyncRef = useRef<string | null>(null);
+  const bistLastSyncRef = useRef<string | null>(null);
   const isRefreshingPortfolioRef = useRef(false);
   const hasCheckedInitialPortfolioSyncRef = useRef(false);
 
@@ -741,6 +750,30 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
+  const persistAssetLastSyncLocally = useCallback(
+    async (assetType: PortfolioAssetType, isoTimestamp: string | null) => {
+      const storageKey =
+        assetType === 'tefas'
+          ? STORAGE_KEYS.PORTFOLIO_LAST_SYNC_TEFAS
+          : STORAGE_KEYS.PORTFOLIO_LAST_SYNC_BIST;
+      if (assetType === 'tefas') {
+        tefasLastSyncRef.current = isoTimestamp;
+      } else {
+        bistLastSyncRef.current = isoTimestamp;
+      }
+      try {
+        if (isoTimestamp) {
+          await AsyncStorage.setItem(storageKey, isoTimestamp);
+        } else {
+          await AsyncStorage.removeItem(storageKey);
+        }
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+    },
+    []
+  );
+
   const runFullCloudSync = useCallback(
     async (overrideData?: {
       paymentItems?: PaymentItem[];
@@ -900,6 +933,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           rawIncomes,
           rawPortfolio,
           rawPortfolioLastSync,
+          rawTefasLastSync,
+          rawBistLastSync,
           rawRates,
           rawTheme,
           rawPin,
@@ -916,6 +951,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           AsyncStorage.getItem(STORAGE_KEYS.INCOMES),
           AsyncStorage.getItem(STORAGE_KEYS.PORTFOLIO),
           AsyncStorage.getItem(STORAGE_KEYS.PORTFOLIO_LAST_SYNC),
+          AsyncStorage.getItem(STORAGE_KEYS.PORTFOLIO_LAST_SYNC_TEFAS),
+          AsyncStorage.getItem(STORAGE_KEYS.PORTFOLIO_LAST_SYNC_BIST),
           AsyncStorage.getItem(STORAGE_KEYS.FX_RATES),
           AsyncStorage.getItem(STORAGE_KEYS.THEME),
           AsyncStorage.getItem(STORAGE_KEYS.PIN),
@@ -1010,6 +1047,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
             : null;
         portfolioLastSyncRef.current = initialLastSync;
         setPortfolioLastSyncAt(initialLastSync);
+        tefasLastSyncRef.current =
+          rawTefasLastSync && rawTefasLastSync.trim().length > 0
+            ? rawTefasLastSync.trim()
+            : initialLastSync;
+        bistLastSyncRef.current =
+          rawBistLastSync && rawBistLastSync.trim().length > 0
+            ? rawBistLastSync.trim()
+            : initialLastSync;
 
         let initialRates: ExchangeRatesState = DEFAULT_EXCHANGE_RATES;
         if (rawRates) {
@@ -2282,12 +2327,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const refreshPortfolioPrices = useCallback(
-    async (force = false): Promise<{ updated: number; failed: number }> => {
+    async (
+      force = false,
+      targetAssetType?: PortfolioAssetType
+    ): Promise<{ updated: number; failed: number }> => {
       if (isRefreshingPortfolioRef.current) {
         return { updated: 0, failed: 0 };
       }
 
-      const snapshot = portfolioHoldingsRef.current;
+      const allHoldings = portfolioHoldingsRef.current;
+      const snapshot = targetAssetType
+        ? allHoldings.filter((h) => h.assetType === targetAssetType)
+        : allHoldings;
       if (snapshot.length === 0) {
         return { updated: 0, failed: 0 };
       }
@@ -2316,6 +2367,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const quoteResults = new Map<string, PortfolioQuoteResult>();
         let updated = 0;
         let failed = 0;
+        let tefasUpdated = 0;
+        let bistUpdated = 0;
         let tefasFetchedCount = 0;
 
         for (const [key, target] of uniqueTargets.entries()) {
@@ -2335,6 +2388,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (quote.ok && quote.unitPrice > 0) {
             quoteResults.set(key, quote);
             updated += 1;
+            if (target.assetType === 'tefas') {
+              tefasUpdated += 1;
+            } else {
+              bistUpdated += 1;
+            }
           } else {
             failed += 1;
           }
@@ -2345,6 +2403,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           const latestHoldings = portfolioHoldingsRef.current;
           const changedHoldings: PortfolioHolding[] = [];
           const nextHoldings = latestHoldings.map((h) => {
+            if (targetAssetType && h.assetType !== targetAssetType) return h;
             const key = `${h.assetType}:${normalizePortfolioCode(h.code, h.assetType)}`;
             const q = quoteResults.get(key);
             if (!q) return h;
@@ -2368,6 +2427,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           await persistPortfolioLocally(nextHoldings);
           setPortfolioLastSyncAt(nowIso);
           await persistPortfolioLastSyncLocally(nowIso);
+          if (tefasUpdated > 0) {
+            await persistAssetLastSyncLocally('tefas', nowIso);
+          }
+          if (bistUpdated > 0) {
+            await persistAssetLastSyncLocally('bist', nowIso);
+          }
           void runCloudMutation(
             (uid) => upsertPortfolioBatchToSupabase(supabaseClient!, uid, changedHoldings),
             'Portföy fiyatları buluta gönderilemedi'
@@ -2380,44 +2445,111 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setIsRefreshingPortfolio(false);
       }
     },
-    [persistPortfolioLastSyncLocally, persistPortfolioLocally, runCloudMutation, supabaseClient]
+    [
+      persistAssetLastSyncLocally,
+      persistPortfolioLastSyncLocally,
+      persistPortfolioLocally,
+      runCloudMutation,
+      supabaseClient,
+    ]
   );
 
-  // Smart 19:00 daily close sync + startup catch-up when holdings exist
+  // Independent weekday auto-refresh: TEFAS at 11:00 TSİ, BIST hourly 10:30–18:30 TSİ + foreground catch-up
   useEffect(() => {
     if (!isHydrated) return;
     let cancelled = false;
-    let dailyTimer: ReturnType<typeof setTimeout> | null = null;
+    let tefasTimer: ReturnType<typeof setTimeout> | null = null;
+    let bistTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const runDuePortfolioCatchUp = () => {
+      if (cancelled) return;
+      if (
+        Platform.OS === 'web' &&
+        typeof navigator !== 'undefined' &&
+        navigator.onLine === false
+      ) {
+        return;
+      }
+      const holdings = portfolioHoldingsRef.current;
+      if (holdings.length === 0) return;
+
+      const tefasHoldings = holdings.filter((h) => h.assetType === 'tefas');
+      const bistHoldings = holdings.filter((h) => h.assetType === 'bist');
+
+      const tefasDue =
+        tefasHoldings.length > 0 &&
+        (shouldRunTefasSync(tefasLastSyncRef.current) ||
+          tefasHoldings.some((h) => h.unitPrice <= 0));
+      const bistDue =
+        bistHoldings.length > 0 &&
+        (shouldRunBistSync(bistLastSyncRef.current) ||
+          bistHoldings.some((h) => h.unitPrice <= 0));
+
+      if (tefasDue && bistDue) {
+        void refreshPortfolioPrices(false);
+      } else if (tefasDue) {
+        void refreshPortfolioPrices(false, 'tefas');
+      } else if (bistDue) {
+        void refreshPortfolioPrices(false, 'bist');
+      }
+    };
 
     if (!hasCheckedInitialPortfolioSyncRef.current) {
       hasCheckedInitialPortfolioSyncRef.current = true;
-      const currentHoldings = portfolioHoldingsRef.current;
-      if (
-        currentHoldings.length > 0 &&
-        (shouldRunDaily19Sync(portfolioLastSyncRef.current) ||
-          currentHoldings.some((h) => h.unitPrice <= 0))
-      ) {
-        void refreshPortfolioPrices(false);
-      }
+      runDuePortfolioCatchUp();
     }
 
-    const scheduleNext19Sync = () => {
+    const scheduleNextTefasSync = () => {
       if (cancelled) return;
-      const delayMs = msUntilNext19();
-      dailyTimer = setTimeout(() => {
+      const delayMs = msUntilNextTefasSync();
+      tefasTimer = setTimeout(() => {
         if (cancelled) return;
-        if (portfolioHoldingsRef.current.length > 0) {
-          void refreshPortfolioPrices(true);
+        if (portfolioHoldingsRef.current.some((h) => h.assetType === 'tefas')) {
+          void refreshPortfolioPrices(true, 'tefas');
         }
-        scheduleNext19Sync();
+        scheduleNextTefasSync();
       }, delayMs);
     };
 
-    scheduleNext19Sync();
+    const scheduleNextBistSync = () => {
+      if (cancelled) return;
+      const delayMs = msUntilNextBistSync();
+      bistTimer = setTimeout(() => {
+        if (cancelled) return;
+        if (portfolioHoldingsRef.current.some((h) => h.assetType === 'bist')) {
+          void refreshPortfolioPrices(true, 'bist');
+        }
+        scheduleNextBistSync();
+      }, delayMs);
+    };
+
+    scheduleNextTefasSync();
+    scheduleNextBistSync();
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        runDuePortfolioCatchUp();
+      }
+    });
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        runDuePortfolioCatchUp();
+      }
+    };
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
 
     return () => {
       cancelled = true;
-      if (dailyTimer) clearTimeout(dailyTimer);
+      if (tefasTimer) clearTimeout(tefasTimer);
+      if (bistTimer) clearTimeout(bistTimer);
+      appStateSub.remove();
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
     };
   }, [isHydrated, refreshPortfolioPrices]);
 

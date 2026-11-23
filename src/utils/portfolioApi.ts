@@ -568,11 +568,29 @@ function getTurkeyCalendarParts(utcMs: number): {
   };
 }
 
-/**
- * Returns true if the latest weekday (Mon-Fri) 19:00 TSİ closing sync window has passed
- * since `lastSyncIso` (weekends reference Friday 19:00 TSİ, avoiding weekend polls).
- */
-export function shouldRunDaily19Sync(
+interface ScheduleSlot {
+  hour: number;
+  minute: number;
+}
+
+/** TEFAS Fonları: Hafta içi (Pzt–Cuma) 11:00 TSİ'de günde 1 kez güncellenir. */
+const TEFAS_SYNC_SLOTS: ScheduleSlot[] = [{ hour: 11, minute: 0 }];
+
+/** BIST Hisseleri: Hafta içi (Pzt–Cuma) 10:30 TSİ'den 18:30 TSİ'ye saatlik güncellenir. */
+const BIST_SYNC_SLOTS: ScheduleSlot[] = [
+  { hour: 10, minute: 30 },
+  { hour: 11, minute: 30 },
+  { hour: 12, minute: 30 },
+  { hour: 13, minute: 30 },
+  { hour: 14, minute: 30 },
+  { hour: 15, minute: 30 },
+  { hour: 16, minute: 30 },
+  { hour: 17, minute: 30 },
+  { hour: 18, minute: 30 },
+];
+
+function shouldRunWeekdaySlotsSync(
+  slots: ScheduleSlot[],
   lastSyncIso: string | null,
   now = new Date()
 ): boolean {
@@ -588,21 +606,33 @@ export function shouldRunDaily19Sync(
     const candidateMidUtc = Date.UTC(today.year, today.monthIndex, today.day - offset);
     const dow = new Date(candidateMidUtc).getUTCDay();
     if (dow >= 1 && dow <= 5) {
-      const candidate19Utc =
-        Date.UTC(today.year, today.monthIndex, today.day - offset, 19, 0, 0, 0) -
-        TR_OFFSET_MS;
-      if (candidate19Utc <= nowMs) {
-        requiredThreshold = candidate19Utc;
-        break;
+      let matched = false;
+      for (let i = slots.length - 1; i >= 0; i -= 1) {
+        const slot = slots[i];
+        const slotUtc =
+          Date.UTC(
+            today.year,
+            today.monthIndex,
+            today.day - offset,
+            slot.hour,
+            slot.minute,
+            0,
+            0
+          ) - TR_OFFSET_MS;
+        if (slotUtc <= nowMs) {
+          requiredThreshold = slotUtc;
+          matched = true;
+          break;
+        }
       }
+      if (matched) break;
     }
   }
 
   return lastMs < requiredThreshold;
 }
 
-/** Returns milliseconds until the next weekday (Mon-Fri) 19:00:05 TSİ close trigger. */
-export function msUntilNext19(now = new Date()): number {
+function msUntilNextWeekdaySlot(slots: ScheduleSlot[], now = new Date()): number {
   const nowMs = now.getTime();
   const today = getTurkeyCalendarParts(nowMs);
 
@@ -610,16 +640,57 @@ export function msUntilNext19(now = new Date()): number {
     const candidateMidUtc = Date.UTC(today.year, today.monthIndex, today.day + offset);
     const dow = new Date(candidateMidUtc).getUTCDay();
     if (dow >= 1 && dow <= 5) {
-      const candidate19Utc =
-        Date.UTC(today.year, today.monthIndex, today.day + offset, 19, 0, 5, 0) -
-        TR_OFFSET_MS;
-      if (candidate19Utc > nowMs) {
-        return Math.max(1000, candidate19Utc - nowMs);
+      for (const slot of slots) {
+        const slotUtc =
+          Date.UTC(
+            today.year,
+            today.monthIndex,
+            today.day + offset,
+            slot.hour,
+            slot.minute,
+            5,
+            0
+          ) - TR_OFFSET_MS;
+        if (slotUtc > nowMs) {
+          return Math.max(1000, slotUtc - nowMs);
+        }
       }
     }
   }
 
   return ONE_DAY_MS;
+}
+
+/**
+ * Returns true if the latest weekday (Mon-Fri) 11:00 TSİ TEFAS sync window has passed
+ * since `lastSyncIso` (weekends reference Friday 11:00 TSİ, avoiding weekend polls).
+ */
+export function shouldRunTefasSync(
+  lastSyncIso: string | null,
+  now = new Date()
+): boolean {
+  return shouldRunWeekdaySlotsSync(TEFAS_SYNC_SLOTS, lastSyncIso, now);
+}
+
+/** Returns milliseconds until the next weekday (Mon-Fri) 11:00:05 TSİ TEFAS trigger. */
+export function msUntilNextTefasSync(now = new Date()): number {
+  return msUntilNextWeekdaySlot(TEFAS_SYNC_SLOTS, now);
+}
+
+/**
+ * Returns true if the latest weekday (Mon-Fri) hourly 10:30–18:30 TSİ BIST sync window has passed
+ * since `lastSyncIso` (weekends reference Friday 18:30 TSİ, avoiding weekend polls).
+ */
+export function shouldRunBistSync(
+  lastSyncIso: string | null,
+  now = new Date()
+): boolean {
+  return shouldRunWeekdaySlotsSync(BIST_SYNC_SLOTS, lastSyncIso, now);
+}
+
+/** Returns milliseconds until the next weekday (Mon-Fri) 10:30–18:30:05 TSİ BIST trigger. */
+export function msUntilNextBistSync(now = new Date()): number {
+  return msUntilNextWeekdaySlot(BIST_SYNC_SLOTS, now);
 }
 
 /** Computes raw TL market value for a single holding. */
