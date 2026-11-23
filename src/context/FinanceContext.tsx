@@ -91,7 +91,7 @@ const STORAGE_KEYS = {
   FX_RATES: '@superapp_fx_rates_v1',
   PORTFOLIO: '@superapp_portfolio_v1',
   PORTFOLIO_LAST_SYNC: '@superapp_portfolio_last_sync_v1',
-  THEME: '@superapp_theme_mode_v1',
+  THEME: '@superapp_theme_mode_v2',
   PIN: '@superapp_pin_code_v1',
   SUPABASE: '@superapp_supabase_config_v1',
   PENDING_DELETES: '@superapp_pending_deletes_v1',
