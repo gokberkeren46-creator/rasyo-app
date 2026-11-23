@@ -2940,7 +2940,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const exportJsonData = useCallback(() => {
     const payload: FullBackupPayloadV2 = {
       version: 2,
-      app: 'Finansal Tablo',
+      app: 'Rasyo',
       exportedAt: new Date().toISOString(),
       paymentItems: itemsRef.current,
       cards: cardsRef.current,
@@ -2980,7 +2980,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (!rawPayments && !rawCards && !rawIncomes && !rawPortfolio) {
           return {
             ok: false,
-            error: 'Geçerli bir Finansal Tablo yedek JSON formatı bulunamadı.',
+            error: 'Geçerli bir Rasyo yedek JSON formatı bulunamadı.',
           };
         }
 

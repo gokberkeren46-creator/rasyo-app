@@ -1,6 +1,6 @@
 {
-  "name": "Finansal Tablo",
-  "short_name": "Finansal Tablo",
+  "name": "Rasyo",
+  "short_name": "Rasyo",
   "description": "Taksit, kart, gelir ve portföy yönetim uygulaması",
   "start_url": "/",
   "scope": "/",

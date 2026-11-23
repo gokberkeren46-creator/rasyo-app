@@ -31,7 +31,7 @@ export const PinLockScreen: React.FC = () => {
       >
         <Image source={appAvatarSource} style={styles.avatar} />
 
-        <Text style={[styles.title, { color: colors.text }]}>supEren Kilitli</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Rasyo Kilitli</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           Devam etmek için kişisel PIN kodunu gir
         </Text>
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 68,
     height: 68,
-    borderRadius: 34,
+    borderRadius: 18,
   },
   title: {
     fontSize: 20,

@@ -18,7 +18,8 @@ import { APP_VERSION } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 
-const appAvatarSource = require('../../assets/icon.png');
+const logoLightSource = require('../../assets/logo-light.png');
+const logoDarkSource = require('../../assets/logo-dark.png');
 
 export interface GuideStepItem {
   step: string;
@@ -176,12 +177,14 @@ export const WelcomeAuthScreen: React.FC = () => {
         {/* Top Bar */}
         <View style={styles.topBar}>
           <View style={styles.brandRow}>
-            <Image source={appAvatarSource} style={styles.brandLogo} />
             <View>
               <View style={styles.brandTitleRow}>
-                <Text style={[styles.brandTitle, { color: colors.text }]}>
-                  Finansal Tablo
-                </Text>
+                <Image
+                  source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
+                  style={styles.brandWordmark}
+                  resizeMode="contain"
+                  accessibilityLabel="Rasyo"
+                />
                 <View
                   style={[
                     styles.versionBadge,
@@ -452,7 +455,7 @@ export const WelcomeAuthScreen: React.FC = () => {
                 📖 İLK GİRİŞ YÖNERGELERİ & KULLANIM REHBERİ
               </Text>
               <Text style={[styles.guideTitle, { color: colors.text }]}>
-                Finansal Tablo Nasıl Kullanılır?
+                Rasyo Nasıl Kullanılır?
               </Text>
               <Text style={[styles.guideSubtitle, { color: colors.textSecondary }]}>
                 İlk kez giriş yapıyorsanız aşağıdaki 4 kısa adımı inceleyerek sistemin nasıl çalıştığını hemen öğrenebilirsiniz:
@@ -657,7 +660,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
                   ? '☁️ Yedekleme Açık'
                   : isGuestMode
                     ? '💾 Yerel Kayıt (Hesapsız Deneme Modu)'
-                    : 'Finansal Tablo Hızlı Başlangıç Rehberi'}
+                    : 'Rasyo Hızlı Başlangıç Rehberi'}
               </Text>
             </View>
             <Pressable
@@ -824,20 +827,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  brandLogo: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+  brandWordmark: {
+    width: 116,
+    height: 35,
   },
   brandTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  brandTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    gap: 10,
   },
   versionBadge: {
     paddingHorizontal: 8,

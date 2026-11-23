@@ -34,7 +34,7 @@ const SuperAppShell: React.FC = () => {
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      document.title = 'Finansal Tablo';
+      document.title = 'Rasyo';
       document.documentElement.style.backgroundColor = colors.bg;
       document.body.style.backgroundColor = colors.bg;
       const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -64,7 +64,7 @@ const SuperAppShell: React.FC = () => {
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-          Finansal Tablo ve bulut yedeği hazırlanıyor...
+          Rasyo ve bulut yedeği hazırlanıyor...
         </Text>
       </View>
     );

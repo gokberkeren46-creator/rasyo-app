@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Finansal Tablo",
+    "name": "Rasyo",
     "slug": "finansal-tablo",
-    "version": "1.2.8",
+    "version": "1.2.9",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,16 +12,16 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.superapp.finans",
-      "buildNumber": "20",
+      "buildNumber": "21",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.superapp.finans",
-      "versionCode": 20,
+      "versionCode": 21,
       "adaptiveIcon": {
-        "backgroundColor": "#0C0D0E",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -32,8 +32,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
-      "name": "Finansal Tablo",
-      "shortName": "Finansal Tablo",
+      "name": "Rasyo",
+      "shortName": "Rasyo",
       "themeColor": "#EDF2F7",
       "backgroundColor": "#EDF2F7"
     }

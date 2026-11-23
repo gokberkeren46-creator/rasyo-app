@@ -15,7 +15,8 @@ import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import { ActiveScreen } from '../types/finance';
 
-const appAvatarSource = require('../../assets/icon.png');
+const logoLightSource = require('../../assets/logo-light.png');
+const logoDarkSource = require('../../assets/logo-dark.png');
 
 interface SuperAppLayoutProps {
   children: React.ReactNode;
@@ -162,10 +163,19 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
           ]}
         >
           <View style={styles.brandBlock}>
-            <Image source={appAvatarSource} style={styles.brandAvatar} />
-            <View>
-              <Text style={[styles.brandTitle, { color: colors.text }]}>Finansal Tablo</Text>
-              <Text style={[styles.brandSub, { color: colors.textMuted }]}>
+            <Image
+              source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
+              style={styles.brandWordmark}
+              resizeMode="contain"
+              accessibilityLabel="Rasyo"
+            />
+            <View
+              style={[
+                styles.brandVersionBadge,
+                { backgroundColor: colors.primarySoft, borderColor: colors.glassBorder },
+              ]}
+            >
+              <Text style={[styles.brandSub, { color: colors.primary }]}>
                 {APP_VERSION}
               </Text>
             </View>
@@ -322,23 +332,23 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
         ]}
       >
         <View style={styles.mobileBrand}>
-          <Image source={appAvatarSource} style={styles.mobileAvatar} />
-          <View>
-            <Text style={[styles.mobileBrandTitle, { color: colors.text }]}>
-              Finansal Tablo
-            </Text>
-            <Text style={[styles.mobileBrandSub, { color: colors.textMuted }]}>
-              {activeScreen === 'hub'
-                ? 'Genel Özet Ekranı'
-                : activeScreen === 'installments'
-                  ? 'Taksit & Ödemeler'
-                  : activeScreen === 'cards'
-                    ? 'Kartlarım & Kredilerim'
-                    : activeScreen === 'portfolio'
-                      ? 'Portföy & Yatırımlar'
-                      : 'Gelir Yönetimi & Net Denge'}
-            </Text>
-          </View>
+          <Image
+            source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
+            style={styles.mobileWordmark}
+            resizeMode="contain"
+            accessibilityLabel="Rasyo"
+          />
+          <Text numberOfLines={1} style={[styles.mobileBrandSub, { color: colors.textMuted }]}>
+            {activeScreen === 'hub'
+              ? 'Genel Özet Ekranı'
+              : activeScreen === 'installments'
+                ? 'Taksit & Ödemeler'
+                : activeScreen === 'cards'
+                  ? 'Kartlarım & Kredilerim'
+                  : activeScreen === 'portfolio'
+                    ? 'Portföy & Yatırımlar'
+                    : 'Gelir Yönetimi & Net Denge'}
+          </Text>
         </View>
 
         <View style={styles.mobileHeaderActions}>
@@ -565,27 +575,27 @@ const styles = StyleSheet.create({
   brandBlock: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 18,
   },
-  brandAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 13,
+  brandWordmark: {
+    width: 106,
+    height: 32,
   },
-  mobileAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  mobileWordmark: {
+    width: 86,
+    height: 26,
   },
-  brandTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+  brandVersionBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   brandSub: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 1,
+    fontSize: 11,
+    fontWeight: '800',
   },
   primaryCta: {
     borderRadius: 999,
@@ -692,13 +702,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   mobileBrand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  mobileBrandTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 2,
+    flexShrink: 1,
   },
   mobileBrandSub: {
     fontSize: 11,
