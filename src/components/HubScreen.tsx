@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -171,7 +172,10 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
         style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        { paddingHorizontal: isWide ? 32 : 16, paddingBottom: 40 },
+        {
+          paddingHorizontal: isWide ? 32 : 16,
+          paddingBottom: Platform.OS !== 'web' && !isWide ? 116 : 40,
+        },
       ]}
       showsVerticalScrollIndicator={false}
     >

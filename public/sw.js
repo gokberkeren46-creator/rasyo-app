@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rasyo-shell-v16';
+const CACHE_NAME = 'rasyo-shell-v17';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',

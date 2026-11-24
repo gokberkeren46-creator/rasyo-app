@@ -648,7 +648,10 @@ export const PortfolioScreen: React.FC = () => {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingHorizontal: isWideGrid ? 32 : 16, paddingBottom: 44 },
+          {
+            paddingHorizontal: isWideGrid ? 32 : 16,
+            paddingBottom: Platform.OS !== 'web' && width < 900 ? 116 : 44,
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >

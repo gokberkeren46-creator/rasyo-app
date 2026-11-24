@@ -1005,7 +1005,10 @@ export const IncomeScreen: React.FC = () => {
       style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        { paddingHorizontal: isWide ? 32 : 16, paddingBottom: 44 },
+        {
+          paddingHorizontal: isWide ? 32 : 16,
+          paddingBottom: Platform.OS !== 'web' && !isWide ? 116 : 44,
+        },
       ]}
       showsVerticalScrollIndicator={false}
     >

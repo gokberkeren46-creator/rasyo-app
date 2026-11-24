@@ -2687,17 +2687,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [isHydrated, refreshPortfolioPrices]);
 
-  // Schedule local 23:00 device-time payment reminder notifications for tomorrow's unpaid cards/loans
+  // Schedule local 23:00 device-time payment reminders and weekday 10:30 TSİ portfolio alerts
   useEffect(() => {
     if (!isHydrated || Platform.OS === 'web') return;
 
     const timer = setTimeout(() => {
-      void syncPaymentReminderNotifications(items, cards);
+      void syncPaymentReminderNotifications(items, cards, portfolioHoldings);
     }, 800);
 
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        void syncPaymentReminderNotifications(items, cards);
+        void syncPaymentReminderNotifications(items, cards, portfolioHoldings);
       }
     });
 
@@ -2705,7 +2705,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       clearTimeout(timer);
       appStateSub.remove();
     };
-  }, [isHydrated, items, cards]);
+  }, [isHydrated, items, cards, portfolioHoldings]);
 
   const refreshExchangeRates = useCallback(async (): Promise<boolean> => {
     setIsRefreshingRates(true);

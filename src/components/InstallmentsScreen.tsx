@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,8 +19,10 @@ import {
   SubPaymentEntry,
 } from '../types/finance';
 import {
+  addMonths,
   formatCurrency,
   formatMonthLabel,
+  getCardDueMonthShift,
   getItemMonthSnapshot,
   getVisibleSubEntriesForMonth,
   isItemFinishedBeforeMonth,
@@ -132,7 +135,10 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
       style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        { paddingHorizontal: isWide ? 32 : 16, paddingBottom: 44 },
+        {
+          paddingHorizontal: isWide ? 32 : 16,
+          paddingBottom: Platform.OS !== 'web' && !isWide ? 116 : 44,
+        },
       ]}
       showsVerticalScrollIndicator={false}
     >
@@ -243,6 +249,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
           ]}
         >
           <Text
+            numberOfLines={1}
             style={[
               styles.viewSwitchText,
               { color: viewMode === 'cards' ? '#FFFFFF' : colors.textSecondary },
@@ -262,6 +269,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
           ]}
         >
           <Text
+            numberOfLines={1}
             style={[
               styles.viewSwitchText,
               { color: viewMode === 'table' ? '#FFFFFF' : colors.textSecondary },
@@ -863,56 +871,67 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
                   </View>
                 )}
 
-                {visibleSubEntries.length > 0 && (
-                  <View style={styles.subEntriesWrap}>
-                    {visibleSubEntries.map((sub) => (
-                      <View
-                        key={sub.id}
-                        style={[
-                          styles.subEntryRow,
-                          {
-                            backgroundColor: colors.surfaceElevated,
-                            borderColor: colors.border,
-                          },
-                        ]}
-                      >
-                        <Pressable
-                          onPress={() => setEditingSubTarget({ item, sub })}
-                          style={({ pressed }) => [
-                            { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-                            pressed && { opacity: 0.72 },
-                          ]}
-                        >
-                          <Text
-                            style={[styles.subEntryText, { color: colors.textSecondary }]}
-                            numberOfLines={1}
+                {visibleSubEntries.length > 0 && (() => {
+                  const shift = getCardDueMonthShift(item);
+                  const storageMonth =
+                    shift > 0 ? addMonths(selectedMonth, -shift) : selectedMonth;
+                  return (
+                    <View style={styles.subEntriesWrap}>
+                      {visibleSubEntries.map((sub) => {
+                        const displaySubAmount =
+                          typeof sub.months?.[storageMonth] === 'number'
+                            ? sub.months[storageMonth]
+                            : sub.monthlyAmount;
+                        return (
+                          <View
+                            key={sub.id}
+                            style={[
+                              styles.subEntryRow,
+                              {
+                                backgroundColor: colors.surfaceElevated,
+                                borderColor: colors.border,
+                              },
+                            ]}
                           >
-                            🏷️ {sub.title} • {formatCurrency(sub.monthlyAmount)} ×{' '}
-                            {sub.totalInstallments} Ay
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => setEditingSubTarget({ item, sub })}
-                          accessibilityLabel={`${sub.title} düzenle`}
-                          style={[styles.subEntryRemoveBtn, { backgroundColor: colors.primarySoft }]}
-                        >
-                          <Text style={[styles.subEntryRemoveText, { color: colors.primary }]}>
-                            ✏️
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => void removeSubEntry(item.id, sub.id)}
-                          accessibilityLabel={`${sub.title} kaldır`}
-                          style={[styles.subEntryRemoveBtn, { backgroundColor: colors.dangerSoft }]}
-                        >
-                          <Text style={[styles.subEntryRemoveText, { color: colors.danger }]}>
-                            ✕
-                          </Text>
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                )}
+                            <Pressable
+                              onPress={() => setEditingSubTarget({ item, sub })}
+                              style={({ pressed }) => [
+                                { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+                                pressed && { opacity: 0.72 },
+                              ]}
+                            >
+                              <Text
+                                style={[styles.subEntryText, { color: colors.textSecondary }]}
+                                numberOfLines={1}
+                              >
+                                🏷️ {sub.title} • {formatCurrency(displaySubAmount)} ×{' '}
+                                {sub.totalInstallments} Ay
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => setEditingSubTarget({ item, sub })}
+                              accessibilityLabel={`${sub.title} düzenle`}
+                              style={[styles.subEntryRemoveBtn, { backgroundColor: colors.primarySoft }]}
+                            >
+                              <Text style={[styles.subEntryRemoveText, { color: colors.primary }]}>
+                                ✏️
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => void removeSubEntry(item.id, sub.id)}
+                              accessibilityLabel={`${sub.title} kaldır`}
+                              style={[styles.subEntryRemoveBtn, { backgroundColor: colors.dangerSoft }]}
+                            >
+                              <Text style={[styles.subEntryRemoveText, { color: colors.danger }]}>
+                                ✕
+                              </Text>
+                            </Pressable>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  );
+                })()}
 
                 {item.notes ? (
                   <Text
@@ -1120,11 +1139,12 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 10,
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   viewSwitchText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
   },
   tableModeContainer: {
@@ -1223,12 +1243,15 @@ const styles = StyleSheet.create({
   },
   cardStripHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
   },
   cardStripTitle: {
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 1,
   },
   clearFilterText: {
     fontSize: 12,

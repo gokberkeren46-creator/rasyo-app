@@ -13,6 +13,7 @@ import {
 import { APP_VERSION_LABEL } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
+import { sendTestNotifications } from '../utils/paymentNotifications';
 
 interface CloudSettingsModalProps {
   visible: boolean;
@@ -58,13 +59,38 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
 
   const [urlInput, setUrlInput] = useState(supabaseConfig?.url ?? '');
   const [anonKeyInput, setAnonKeyInput] = useState(supabaseConfig?.anonKey ?? '');
+  const [isDevModeUnlocked, setIsDevModeUnlocked] = useState(__DEV__);
+  const [devTapCount, setDevTapCount] = useState(0);
   const [showServerConfig, setShowServerConfig] = useState(
-    !supabaseConfig && !isEnvSupabaseConfigured
+    __DEV__ && !supabaseConfig && !isEnvSupabaseConfigured
   );
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [cloudFeedback, setCloudFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [isTestingCloud, setIsTestingCloud] = useState(false);
+  const [isSendingTestNotif, setIsSendingTestNotif] = useState(false);
+  const [testNotifFeedback, setTestNotifFeedback] = useState<{ ok: boolean; msg: string } | null>(
+    null
+  );
+
+  const handleVersionTap = () => {
+    if (isDevModeUnlocked) return;
+    const next = devTapCount + 1;
+    if (next >= 5) {
+      setIsDevModeUnlocked(true);
+      setDevTapCount(0);
+    } else {
+      setDevTapCount(next);
+    }
+  };
+
+  const handleSendTestNotifications = async () => {
+    setIsSendingTestNotif(true);
+    setTestNotifFeedback(null);
+    const res = await sendTestNotifications(items, cards, portfolioHoldings);
+    setIsSendingTestNotif(false);
+    setTestNotifFeedback(res);
+  };
 
   const [pinInput, setPinInput] = useState(pinCode ?? '');
   const [pinFeedback, setPinFeedback] = useState<string | null>(null);
@@ -336,9 +362,12 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
             <Text style={[styles.title, { color: colors.text }]}>
               ☁️ Bulut Hesabı & Ayarlar
             </Text>
-            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              {APP_VERSION_LABEL} • Taksit ({items.length}) • Kart ({cards.length}) • Gelir ({incomes.length}) • Portföy ({portfolioHoldings.length})
-            </Text>
+            <Pressable onPress={handleVersionTap} hitSlop={8}>
+              <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+                {APP_VERSION_LABEL}
+                {isDevModeUnlocked ? ' • 🛠️ Geliştirici Modu' : ''} • Taksit ({items.length}) • Kart ({cards.length}) • Gelir ({incomes.length}) • Portföy ({portfolioHoldings.length})
+              </Text>
+            </Pressable>
           </View>
           <Pressable
             onPress={onClose}
@@ -545,8 +574,8 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               </View>
             )}
 
-            {/* Server URL + Anon Key config (collapsible if already configured) */}
-            {(supabaseConfig || isEnvSupabaseConfigured) && (
+            {/* Server URL + Anon Key config (hidden unless developer mode is unlocked) */}
+            {isDevModeUnlocked && (supabaseConfig || isEnvSupabaseConfigured) && (
               <Pressable
                 onPress={() => setShowServerConfig((prev) => !prev)}
                 style={[
@@ -560,7 +589,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               </Pressable>
             )}
 
-            {showServerConfig && (
+            {isDevModeUnlocked && showServerConfig && (
               <View style={styles.serverConfigBox}>
                 <Text style={[styles.helperText, { color: colors.textMuted }]}>
                   Supabase Dashboard → SQL Editor&apos;de `supabase/schema.sql` dosyasını
@@ -722,6 +751,57 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
 
             {pinFeedback && (
               <Text style={[styles.metaLine, { color: colors.accent }]}>{pinFeedback}</Text>
+            )}
+          </View>
+
+          {/* Section 2.5: Notifications & Test */}
+          <View
+            style={[
+              styles.section,
+              { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              🔔 Ödeme & Portföy Bildirimleri
+            </Text>
+            <Text style={[styles.helperText, { color: colors.textMuted }]}>
+              ‼️ Ertesi gün ödenmemiş kart/kredi varsa yerel saat 23:00&apos;te; 👍/👎
+              portföyünde fon ve hisse varsa hafta içi sabah TSİ 10:30&apos;da bildirim
+              gönderilir.
+            </Text>
+            <View style={styles.btnRow}>
+              <Pressable
+                onPress={() => void handleSendTestNotifications()}
+                disabled={isSendingTestNotif}
+                style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {isSendingTestNotif
+                    ? 'Gönderiliyor...'
+                    : '🧪 Deneme Bildirimlerini Gönder (3 Bildirim)'}
+                </Text>
+              </Pressable>
+            </View>
+            {testNotifFeedback && (
+              <View
+                style={[
+                  styles.feedbackBox,
+                  {
+                    backgroundColor: testNotifFeedback.ok
+                      ? colors.successSoft
+                      : colors.dangerSoft,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.feedbackText,
+                    { color: testNotifFeedback.ok ? colors.success : colors.danger },
+                  ]}
+                >
+                  {testNotifFeedback.msg}
+                </Text>
+              </View>
             )}
           </View>
 

@@ -31,6 +31,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
+  const isNativePhone = Platform.OS !== 'web' && !isDesktop;
   const insets = useSafeAreaInsets();
 
   const {
@@ -56,7 +57,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     if (!supabaseUser) {
       return {
         label: '💾 Yerel Kayıt',
-        shortLabel: '💾 Yerel Kayıt',
+        shortLabel: isNativePhone ? '💾 Yerel' : '💾 Yerel Kayıt',
         dot: colors.warning,
         bg: colors.warningSoft,
         saveOnTap: false,
@@ -65,7 +66,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     if (supabaseStatus === 'syncing') {
       return {
         label: '🔄 Buluta kaydediliyor...',
-        shortLabel: '🔄 Kaydediliyor...',
+        shortLabel: isNativePhone ? '🔄 Kayıt' : '🔄 Kaydediliyor...',
         dot: colors.accent,
         bg: colors.accentSoft,
         saveOnTap: false,
@@ -74,7 +75,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     if (supabaseStatus === 'error') {
       return {
         label: '⚠️ Kaydedilemedi • Tekrar Dene',
-        shortLabel: '⚠️ Tekrar Dene',
+        shortLabel: isNativePhone ? '⚠️ Hata' : '⚠️ Tekrar Dene',
         dot: colors.danger,
         bg: colors.dangerSoft,
         saveOnTap: true,
@@ -83,7 +84,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     if (hasPendingCloudSync || pendingChangeCount > 0) {
       return {
         label: '💾 Yerel Kayıt • Buluta Kaydet',
-        shortLabel: '💾 Buluta Kaydet',
+        shortLabel: isNativePhone ? '💾 Kaydet' : '💾 Buluta Kaydet',
         dot: colors.warning,
         bg: colors.warningSoft,
         saveOnTap: true,
@@ -91,7 +92,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     }
     return {
       label: '☁️ Yedekleme Açık',
-      shortLabel: '☁️ Yedekleme Açık',
+      shortLabel: isNativePhone ? '☁️ Bulut' : '☁️ Yedekleme Açık',
       dot: colors.success,
       bg: colors.successSoft,
       saveOnTap: false,
@@ -315,7 +316,27 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     );
   }
 
-  // Mobile Layout (iOS 27 Liquid Glass)
+  const mobileBrandLabel = isNativePhone
+    ? activeScreen === 'hub'
+      ? 'Genel Özet'
+      : activeScreen === 'installments'
+        ? 'Taksit & Ödemeler'
+        : activeScreen === 'cards'
+          ? 'Kartlarım & Krediler'
+          : activeScreen === 'portfolio'
+            ? 'Portföy'
+            : 'Gelir & Denge'
+    : activeScreen === 'hub'
+      ? 'Genel Özet Ekranı'
+      : activeScreen === 'installments'
+        ? 'Taksit & Ödemeler'
+        : activeScreen === 'cards'
+          ? 'Kartlarım & Kredilerim'
+          : activeScreen === 'portfolio'
+            ? 'Portföy & Yatırımlar'
+            : 'Gelir Yönetimi & Net Denge';
+
+  // Mobile Layout (iOS 27 Liquid Glass on Web; Floating Opaque 5-Tab Bar on Native Phone)
   return (
     <View style={[styles.rootMobile, { backgroundColor: colors.bg }]}>
       <View
@@ -324,43 +345,45 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
           getLiquidGlassStyle(themeMode),
           {
             paddingTop: topInset + 10,
-            paddingLeft: Math.max(14, insets.left),
-            paddingRight: Math.max(14, insets.right),
+            paddingLeft: Math.max(isNativePhone ? 12 : 14, insets.left),
+            paddingRight: Math.max(isNativePhone ? 12 : 14, insets.right),
             backgroundColor: colors.glassBg,
             borderBottomColor: colors.glassBorder,
           },
         ]}
       >
-        <View style={styles.mobileBrand}>
+        <View style={[styles.mobileBrand, isNativePhone && styles.mobileBrandNative]}>
           <Image
             source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
-            style={styles.mobileWordmark}
+            style={isNativePhone ? styles.mobileWordmarkNative : styles.mobileWordmark}
             resizeMode="contain"
             accessibilityLabel="Rasyo"
           />
           <Text numberOfLines={1} style={[styles.mobileBrandSub, { color: colors.textMuted }]}>
-            {activeScreen === 'hub'
-              ? 'Genel Özet Ekranı'
-              : activeScreen === 'installments'
-                ? 'Taksit & Ödemeler'
-                : activeScreen === 'cards'
-                  ? 'Kartlarım & Kredilerim'
-                  : activeScreen === 'portfolio'
-                    ? 'Portföy & Yatırımlar'
-                    : 'Gelir Yönetimi & Net Denge'}
+            {mobileBrandLabel}
           </Text>
         </View>
 
-        <View style={styles.mobileHeaderActions}>
+        <View
+          style={[styles.mobileHeaderActions, isNativePhone && styles.mobileHeaderActionsNative]}
+        >
           <Pressable
             onPress={handleSyncPillPress}
             style={[
               styles.mobileSyncChip,
+              isNativePhone && styles.mobileSyncChipNative,
               { backgroundColor: syncMeta.bg, borderWidth: 1, borderColor: colors.glassBorder },
             ]}
           >
             <View style={[styles.syncDot, { backgroundColor: syncMeta.dot }]} />
-            <Text style={[styles.mobileSyncText, { color: colors.text }]}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.mobileSyncText,
+                isNativePhone && styles.mobileSyncTextNative,
+                { color: colors.text },
+              ]}
+            >
               {syncMeta.shortLabel}
             </Text>
           </Pressable>
@@ -369,30 +392,39 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             onPress={onOpenSettingsModal}
             style={[
               styles.iconCircleBtn,
+              isNativePhone && styles.iconCircleBtnNative,
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={styles.iconBtnEmoji}>⚙️</Text>
+            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
+              ⚙️
+            </Text>
           </Pressable>
 
           <Pressable
             onPress={openOnboardingGuide}
             style={[
               styles.iconCircleBtn,
+              isNativePhone && styles.iconCircleBtnNative,
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={styles.iconBtnEmoji}>📖</Text>
+            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
+              📖
+            </Text>
           </Pressable>
 
           <Pressable
             onPress={toggleTheme}
             style={[
               styles.iconCircleBtn,
+              isNativePhone && styles.iconCircleBtnNative,
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={styles.iconBtnEmoji}>{themeMode === 'dark' ? '☀️' : '🌙'}</Text>
+            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
+              {themeMode === 'dark' ? '☀️' : '🌙'}
+            </Text>
           </Pressable>
 
           {pinCode && (
@@ -400,10 +432,13 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               onPress={lockApp}
               style={[
                 styles.iconCircleBtn,
+                isNativePhone && styles.iconCircleBtnNative,
                 { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
               ]}
             >
-              <Text style={styles.iconBtnEmoji}>🔒</Text>
+              <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
+                🔒
+              </Text>
             </Pressable>
           )}
         </View>
@@ -411,149 +446,287 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 
       <View style={styles.mobileContent}>{children}</View>
 
-      {/* Mobile Floating iOS 27 Liquid Glass Pill Dock */}
-      <View
-        style={[
-          styles.floatingDockWrap,
-          {
-            paddingBottom: Math.max(bottomInset - 6, 8),
-            paddingLeft: Math.max(10, insets.left),
-            paddingRight: Math.max(10, insets.right),
-          },
-        ]}
-      >
+      {isNativePhone ? (
         <View
+          pointerEvents="box-none"
           style={[
-            styles.bottomBar,
-            getLiquidGlassStyle(themeMode, true),
+            styles.floatingDockWrapNative,
             {
-              backgroundColor: colors.glassBg,
-              borderColor: colors.glassBorder,
+              bottom: Math.max(insets.bottom, 10),
+              left: Math.max(12, insets.left + 4),
+              right: Math.max(12, insets.right + 4),
             },
           ]}
         >
-          <Pressable
-            onPress={() => setActiveScreen('hub')}
+          <View
             style={[
-              styles.bottomTab,
-              activeScreen === 'hub' && { backgroundColor: colors.glassPillActive },
+              styles.bottomBarNative,
+              {
+                backgroundColor: themeMode === 'dark' ? '#252834' : '#FFFFFF',
+                borderColor: colors.borderStrong,
+                shadowOpacity: themeMode === 'dark' ? 0.45 : 0.14,
+              },
             ]}
           >
-            <Text style={styles.bottomTabIcon}>🏠</Text>
-            <Text
-              numberOfLines={1}
+            <Pressable
+              onPress={() => setActiveScreen('installments')}
               style={[
-                styles.bottomTabLabel,
-                { color: activeScreen === 'hub' ? colors.primary : colors.textMuted },
+                styles.bottomTabNative,
+                activeScreen === 'installments' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              Özet
-            </Text>
-          </Pressable>
+              <View style={styles.tabIconWrap}>
+                <Text style={styles.bottomTabIconNative}>💳</Text>
+                {monthlySummary.unpaidCount > 0 && (
+                  <View style={[styles.mobileBadge, { backgroundColor: colors.warning }]}>
+                    <Text style={styles.mobileBadgeText}>{monthlySummary.unpaidCount}</Text>
+                  </View>
+                )}
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabelNative,
+                  { color: activeScreen === 'installments' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Taksitler
+              </Text>
+            </Pressable>
 
-          <Pressable
-            onPress={() => setActiveScreen('installments')}
-            style={[
-              styles.bottomTab,
-              activeScreen === 'installments' && { backgroundColor: colors.glassPillActive },
-            ]}
-          >
-            <View style={styles.tabIconWrap}>
-              <Text style={styles.bottomTabIcon}>💳</Text>
-              {monthlySummary.unpaidCount > 0 && (
-                <View style={[styles.mobileBadge, { backgroundColor: colors.warning }]}>
-                  <Text style={styles.mobileBadgeText}>{monthlySummary.unpaidCount}</Text>
-                </View>
-              )}
-            </View>
-            <Text
-              numberOfLines={1}
+            <Pressable
+              onPress={() => setActiveScreen('cards')}
               style={[
-                styles.bottomTabLabel,
-                { color: activeScreen === 'installments' ? colors.primary : colors.textMuted },
+                styles.bottomTabNative,
+                activeScreen === 'cards' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              Taksitler
-            </Text>
-          </Pressable>
+              <Text style={styles.bottomTabIconNative}>🏦</Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabelNative,
+                  { color: activeScreen === 'cards' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Kartlarım
+              </Text>
+            </Pressable>
 
-          <Pressable
-            onPress={() => setActiveScreen('cards')}
-            style={[
-              styles.bottomTab,
-              activeScreen === 'cards' && { backgroundColor: colors.glassPillActive },
-            ]}
-          >
-            <Text style={styles.bottomTabIcon}>🏦</Text>
-            <Text
-              numberOfLines={1}
+            <Pressable
+              onPress={() => setActiveScreen('hub')}
               style={[
-                styles.bottomTabLabel,
-                { color: activeScreen === 'cards' ? colors.primary : colors.textMuted },
+                styles.bottomTabCenterNative,
+                {
+                  backgroundColor: activeScreen === 'hub' ? colors.primary : colors.primarySoft,
+                  borderColor: colors.primary,
+                },
               ]}
             >
-              Kartlarım
-            </Text>
-          </Pressable>
+              <Text style={styles.bottomTabCenterIconNative}>🏠</Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabCenterLabelNative,
+                  { color: activeScreen === 'hub' ? '#FFFFFF' : colors.primary },
+                ]}
+              >
+                Özet
+              </Text>
+            </Pressable>
 
-          <Pressable
-            onPress={() => setActiveScreen('incomes')}
-            style={[
-              styles.bottomTab,
-              activeScreen === 'incomes' && { backgroundColor: colors.glassPillActive },
-            ]}
-          >
-            <Text style={styles.bottomTabIcon}>💰</Text>
-            <Text
-              numberOfLines={1}
+            <Pressable
+              onPress={() => setActiveScreen('incomes')}
               style={[
-                styles.bottomTabLabel,
-                { color: activeScreen === 'incomes' ? colors.primary : colors.textMuted },
+                styles.bottomTabNative,
+                activeScreen === 'incomes' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              Gelirler
-            </Text>
-          </Pressable>
+              <Text style={styles.bottomTabIconNative}>💰</Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabelNative,
+                  { color: activeScreen === 'incomes' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Gelirler
+              </Text>
+            </Pressable>
 
-          <Pressable
-            onPress={() => setActiveScreen('portfolio')}
-            style={[
-              styles.bottomTab,
-              activeScreen === 'portfolio' && { backgroundColor: colors.glassPillActive },
-            ]}
-          >
-            <View style={styles.tabIconWrap}>
-              <Text style={styles.bottomTabIcon}>📈</Text>
-              {portfolioSummary.holdingsCount > 0 && (
-                <View style={[styles.mobileBadge, { backgroundColor: colors.primary }]}>
-                  <Text style={styles.mobileBadgeText}>
-                    {portfolioSummary.holdingsCount}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <Text
-              numberOfLines={1}
+            <Pressable
+              onPress={() => setActiveScreen('portfolio')}
               style={[
-                styles.bottomTabLabel,
-                { color: activeScreen === 'portfolio' ? colors.primary : colors.textMuted },
+                styles.bottomTabNative,
+                activeScreen === 'portfolio' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              Portföy
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={onOpenAddModal}
-            style={({ pressed }) => [
-              styles.mobileAddBtn,
-              { backgroundColor: colors.primary, opacity: pressed ? 0.88 : 1 },
-            ]}
-          >
-            <Text numberOfLines={1} style={styles.mobileAddBtnText}>+ Ekle</Text>
-          </Pressable>
+              <View style={styles.tabIconWrap}>
+                <Text style={styles.bottomTabIconNative}>📈</Text>
+                {portfolioSummary.holdingsCount > 0 && (
+                  <View style={[styles.mobileBadge, { backgroundColor: colors.primary }]}>
+                    <Text style={styles.mobileBadgeText}>
+                      {portfolioSummary.holdingsCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabelNative,
+                  { color: activeScreen === 'portfolio' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Portföy
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      ) : (
+        <View
+          style={[
+            styles.floatingDockWrap,
+            {
+              paddingBottom: Math.max(bottomInset - 6, 8),
+              paddingLeft: Math.max(10, insets.left),
+              paddingRight: Math.max(10, insets.right),
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.bottomBar,
+              getLiquidGlassStyle(themeMode, true),
+              {
+                backgroundColor: colors.glassBg,
+                borderColor: colors.glassBorder,
+              },
+            ]}
+          >
+            <Pressable
+              onPress={() => setActiveScreen('hub')}
+              style={[
+                styles.bottomTab,
+                activeScreen === 'hub' && { backgroundColor: colors.glassPillActive },
+              ]}
+            >
+              <Text style={styles.bottomTabIcon}>🏠</Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabel,
+                  { color: activeScreen === 'hub' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Özet
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveScreen('installments')}
+              style={[
+                styles.bottomTab,
+                activeScreen === 'installments' && { backgroundColor: colors.glassPillActive },
+              ]}
+            >
+              <View style={styles.tabIconWrap}>
+                <Text style={styles.bottomTabIcon}>💳</Text>
+                {monthlySummary.unpaidCount > 0 && (
+                  <View style={[styles.mobileBadge, { backgroundColor: colors.warning }]}>
+                    <Text style={styles.mobileBadgeText}>{monthlySummary.unpaidCount}</Text>
+                  </View>
+                )}
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabel,
+                  { color: activeScreen === 'installments' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Taksitler
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveScreen('cards')}
+              style={[
+                styles.bottomTab,
+                activeScreen === 'cards' && { backgroundColor: colors.glassPillActive },
+              ]}
+            >
+              <Text style={styles.bottomTabIcon}>🏦</Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabel,
+                  { color: activeScreen === 'cards' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Kartlarım
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveScreen('incomes')}
+              style={[
+                styles.bottomTab,
+                activeScreen === 'incomes' && { backgroundColor: colors.glassPillActive },
+              ]}
+            >
+              <Text style={styles.bottomTabIcon}>💰</Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabel,
+                  { color: activeScreen === 'incomes' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Gelirler
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveScreen('portfolio')}
+              style={[
+                styles.bottomTab,
+                activeScreen === 'portfolio' && { backgroundColor: colors.glassPillActive },
+              ]}
+            >
+              <View style={styles.tabIconWrap}>
+                <Text style={styles.bottomTabIcon}>📈</Text>
+                {portfolioSummary.holdingsCount > 0 && (
+                  <View style={[styles.mobileBadge, { backgroundColor: colors.primary }]}>
+                    <Text style={styles.mobileBadgeText}>
+                      {portfolioSummary.holdingsCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.bottomTabLabel,
+                  { color: activeScreen === 'portfolio' ? colors.primary : colors.textMuted },
+                ]}
+              >
+                Portföy
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onOpenAddModal}
+              style={({ pressed }) => [
+                styles.mobileAddBtn,
+                { backgroundColor: colors.primary, opacity: pressed ? 0.88 : 1 },
+              ]}
+            >
+              <Text numberOfLines={1} style={styles.mobileAddBtnText}>+ Ekle</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 };
@@ -586,6 +759,10 @@ const styles = StyleSheet.create({
   mobileWordmark: {
     width: 86,
     height: 26,
+  },
+  mobileWordmarkNative: {
+    width: 68,
+    height: 21,
   },
   brandVersionBadge: {
     paddingHorizontal: 9,
@@ -716,6 +893,11 @@ const styles = StyleSheet.create({
     gap: 2,
     flexShrink: 1,
   },
+  mobileBrandNative: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 6,
+  },
   mobileBrandSub: {
     fontSize: 11,
     fontWeight: '500',
@@ -725,6 +907,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  mobileHeaderActionsNative: {
+    gap: 5,
+    flexShrink: 0,
+  },
   mobileSyncChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -733,9 +919,17 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
   },
+  mobileSyncChipNative: {
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
   mobileSyncText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  mobileSyncTextNative: {
+    fontSize: 11,
   },
   iconCircleBtn: {
     width: 34,
@@ -745,11 +939,69 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconCircleBtnNative: {
+    width: 30,
+    height: 30,
+  },
   iconBtnEmoji: {
     fontSize: 15,
   },
+  iconBtnEmojiNative: {
+    fontSize: 13,
+  },
   mobileContent: {
     flex: 1,
+  },
+  floatingDockWrapNative: {
+    position: 'absolute',
+    zIndex: 50,
+  },
+  bottomBarNative: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: 16,
+    elevation: 12,
+  },
+  bottomTabNative: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  bottomTabIconNative: {
+    fontSize: 20,
+  },
+  bottomTabLabelNative: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  bottomTabCenterNative: {
+    flex: 1.15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  bottomTabCenterIconNative: {
+    fontSize: 22,
+  },
+  bottomTabCenterLabelNative: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    marginTop: 2,
   },
   floatingDockWrap: {
     paddingTop: 6,
