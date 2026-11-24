@@ -22,6 +22,22 @@ export const MonthNavigator: React.FC<MonthNavigatorProps> = ({
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
+      {!isCurrentMonth && (
+        <Pressable
+          onPress={onGoToCurrent}
+          style={({ pressed }) => [
+            styles.todayBtn,
+            {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.primary,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Text style={[styles.todayBtnText, { color: colors.primary }]}>📍 Bugüne Dön</Text>
+        </Pressable>
+      )}
+
       <View
         style={[
           styles.pill,
@@ -62,22 +78,6 @@ export const MonthNavigator: React.FC<MonthNavigatorProps> = ({
           <Text style={[styles.arrowText, { color: colors.text }]}>›</Text>
         </Pressable>
       </View>
-
-      {!isCurrentMonth && (
-        <Pressable
-          onPress={onGoToCurrent}
-          style={({ pressed }) => [
-            styles.todayBtn,
-            {
-              backgroundColor: colors.primarySoft,
-              borderColor: colors.primary,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-        >
-          <Text style={[styles.todayBtnText, { color: colors.primary }]}>📍 Bugüne Dön</Text>
-        </Pressable>
-      )}
     </View>
   );
 };

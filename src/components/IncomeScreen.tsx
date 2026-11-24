@@ -1013,8 +1013,8 @@ export const IncomeScreen: React.FC = () => {
       showsVerticalScrollIndicator={false}
     >
       {/* Top Header & Month Navigator */}
-      <View style={[styles.headerRow, Platform.OS === 'web' && styles.headerRowWeb]}>
-        <View style={Platform.OS === 'web' ? styles.headerLeftWeb : styles.headerLeft}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerLeft}>
           <Text style={[styles.pageTitle, { color: colors.text }]}>
             💰 Gelir Yönetimi & Net Denge
           </Text>
@@ -2307,18 +2307,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 14,
   },
-  headerRowWeb: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    justifyContent: 'flex-start',
-    gap: 12,
-  },
   headerLeft: {
     flex: 1,
     minWidth: 220,
-  },
-  headerLeftWeb: {
-    width: '100%',
   },
   pageTitle: {
     fontSize: 24,

@@ -180,7 +180,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
       showsVerticalScrollIndicator={false}
     >
       {/* Top Page Title & Month Navigator */}
-      <View style={[styles.topRow, Platform.OS === 'web' && styles.topRowWeb]}>
+      <View style={styles.topRow}>
         <View style={styles.topTitleWrap}>
           <Text style={[styles.pageTitle, { color: colors.text }]}>
             📊 Genel Özet Ekranı
@@ -903,12 +903,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 14,
-  },
-  topRowWeb: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    justifyContent: 'flex-start',
-    gap: 12,
   },
   topTitleWrap: {
     flexShrink: 1,
