@@ -143,7 +143,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
       showsVerticalScrollIndicator={false}
     >
       {/* Top Header & Month Navigator */}
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, Platform.OS === 'web' && styles.headerRowWeb]}>
         <View>
           <Text style={[styles.pageTitle, { color: colors.text }]}>
             💳 Taksit & Ödeme Takibi
@@ -1082,6 +1082,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 14,
+  },
+  headerRowWeb: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    gap: 12,
   },
   pageTitle: {
     fontSize: 24,
