@@ -39,6 +39,7 @@ import {
   getIncomeMonthSnapshot,
   getMonthlyIncomeSummary,
   getMonthlySummary,
+  getOtherMonthsPendingIncome,
 } from '../utils/installmentMath';
 import { formatWholeTry } from '../utils/portfolioApi';
 import { AppFooter } from './AppFooter';
@@ -933,7 +934,8 @@ export const IncomeScreen: React.FC = () => {
   const overallPosition = useMemo(() => {
     const portfolioValue = Math.round(portfolioSummary.totalValue);
     const monthlyIncomeValue = monthlyIncomeSummary.totalIncome;
-    const totalAssetsAndIncome = portfolioValue + monthlyIncomeValue;
+    const pendingFutureIncome = getOtherMonthsPendingIncome(incomes, selectedMonth, exchangeRates);
+    const totalAssetsAndIncome = portfolioValue + monthlyIncomeValue + pendingFutureIncome.total;
 
     const remainingInstallmentAndLoanDebt = monthlySummary.overallRemainingInstallmentDebt;
     const unpaidNonInstallmentThisMonth = monthlySummary.activeSnapshots
@@ -946,13 +948,22 @@ export const IncomeScreen: React.FC = () => {
     return {
       portfolioValue,
       monthlyIncomeValue,
+      pendingFutureIncomeTotal: pendingFutureIncome.total,
+      pendingFutureIncomeCount: pendingFutureIncome.count,
       totalAssetsAndIncome,
       remainingInstallmentAndLoanDebt,
       unpaidNonInstallmentThisMonth,
       totalAllDebts,
       overallNet,
     };
-  }, [portfolioSummary.totalValue, monthlyIncomeSummary.totalIncome, monthlySummary]);
+  }, [
+    portfolioSummary.totalValue,
+    monthlyIncomeSummary.totalIncome,
+    incomes,
+    selectedMonth,
+    exchangeRates,
+    monthlySummary,
+  ]);
 
   const openAddIncome = () => {
     setEditingIncome(null);
@@ -1445,6 +1456,17 @@ export const IncomeScreen: React.FC = () => {
                 +{formatCurrency(overallPosition.monthlyIncomeValue)}
               </Text>
             </View>
+
+            {overallPosition.pendingFutureIncomeTotal > 0 && (
+              <View style={[styles.overallItemRow, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
+                  ⏳ Hesaba Henüz Gelmemiş Ödemeler
+                </Text>
+                <Text style={[styles.overallItemVal, { color: colors.success }]}>
+                  +{formatCurrency(overallPosition.pendingFutureIncomeTotal)}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Minus Column */}

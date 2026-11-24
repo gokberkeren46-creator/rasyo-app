@@ -796,3 +796,57 @@ export function getMonthlyIncomeSummary(
     savingsRatePercent,
   };
 }
+
+/**
+ * Sums unreceived bounded incomes (one-time or limited-duration/per-month scheduled)
+ * across all months other than the currently selected month.
+ */
+export function getOtherMonthsPendingIncome(
+  incomes: IncomeItem[],
+  selectedMonth: string,
+  rates: ExchangeRatesState = DEFAULT_EXCHANGE_RATES
+): { total: number; count: number } {
+  let total = 0;
+  let count = 0;
+
+  for (const item of incomes) {
+    if (item.category === 'mevcut_bakiye') continue;
+
+    const candidateMonths = new Set<string>();
+    if (item.monthlyAmounts) {
+      for (const monthKey of Object.keys(item.monthlyAmounts)) {
+        candidateMonths.add(monthKey);
+      }
+    }
+
+    if (item.frequency === 'one_time') {
+      candidateMonths.add(item.startMonth);
+    } else if (item.endMonth) {
+      const span = diffMonths(item.startMonth, item.endMonth);
+      if (span >= 0) {
+        const cappedSpan = Math.min(240, span);
+        for (let offset = 0; offset <= cappedSpan; offset += 1) {
+          candidateMonths.add(addMonths(item.startMonth, offset));
+        }
+      }
+    }
+
+    for (const monthKey of candidateMonths) {
+      if (monthKey === selectedMonth) continue;
+      const snap = getIncomeMonthSnapshot(item, monthKey, rates);
+      if (
+        snap.isActiveInTargetMonth &&
+        snap.amountInTargetMonth > 0 &&
+        !snap.isReceivedInTargetMonth
+      ) {
+        total += snap.amountInTargetMonth;
+        count += 1;
+      }
+    }
+  }
+
+  return {
+    total: Math.round(total * 100) / 100,
+    count,
+  };
+}
