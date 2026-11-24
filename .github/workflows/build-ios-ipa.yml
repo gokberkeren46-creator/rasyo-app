@@ -5,8 +5,8 @@ on:
 
 jobs:
   build-ios-ipa:
-    name: Build Unsigned iOS IPA (Rasyo v1.3.1)
-    runs-on: macos-15
+    name: Build Unsigned iOS IPA (Rasyo v1.3.2)
+    runs-on: macos-26
 
     steps:
       - name: Depoyu İndir
@@ -54,6 +54,8 @@ jobs:
 
       - name: Xcode Release Derlemesi (İmzasız)
         run: |
+          xcodebuild -version
+          swift --version
           WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
           if [ -z "$WORKSPACE" ]; then
             echo "xcworkspace bulunamadi!"
@@ -83,11 +85,11 @@ jobs:
           mkdir -p ipa_out/Payload
           cp -R "$APP_PATH" ipa_out/Payload/
           cd ipa_out
-          zip -qr ../Rasyo-v1.3.1-unsigned.ipa Payload
+          zip -qr ../Rasyo-v1.3.2-unsigned.ipa Payload
 
       - name: IPA Dosyasını Yükle (Artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: Rasyo-v1.3.1-ios-unsigned-ipa
-          path: Rasyo-v1.3.1-unsigned.ipa
+          name: Rasyo-v1.3.2-ios-unsigned-ipa
+          path: Rasyo-v1.3.2-unsigned.ipa
           retention-days: 30

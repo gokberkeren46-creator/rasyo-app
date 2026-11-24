@@ -92,6 +92,7 @@ import {
   shouldRunBistSync,
   shouldRunTefasSync,
 } from '../utils/portfolioApi';
+import { syncPaymentReminderNotifications } from '../utils/paymentNotifications';
 
 const STORAGE_KEYS = {
   ITEMS: '@superapp_payment_items_v3_reset',
@@ -2685,6 +2686,26 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     };
   }, [isHydrated, refreshPortfolioPrices]);
+
+  // Schedule local 23:00 device-time payment reminder notifications for tomorrow's unpaid cards/loans
+  useEffect(() => {
+    if (!isHydrated || Platform.OS === 'web') return;
+
+    const timer = setTimeout(() => {
+      void syncPaymentReminderNotifications(items, cards);
+    }, 800);
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncPaymentReminderNotifications(items, cards);
+      }
+    });
+
+    return () => {
+      clearTimeout(timer);
+      appStateSub.remove();
+    };
+  }, [isHydrated, items, cards]);
 
   const refreshExchangeRates = useCallback(async (): Promise<boolean> => {
     setIsRefreshingRates(true);
