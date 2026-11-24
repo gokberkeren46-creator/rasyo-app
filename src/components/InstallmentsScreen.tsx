@@ -224,7 +224,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
           ]}
         >
           <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>
-            📉 Toplam Kalan Taksit Borcu
+            📉 Toplam Kalan Borç
           </Text>
           <Text style={[styles.summaryValue, { color: colors.accent }]}>
             {formatCurrency(monthlySummary.overallRemainingInstallmentDebt)}

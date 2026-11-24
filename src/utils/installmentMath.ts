@@ -239,6 +239,8 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
 
   // one_time
   const isActiveInTargetMonth = item.startMonth === effectiveMonth;
+  const isOneTimeCompleted =
+    item.paidMonths.includes(item.startMonth) || item.paidMonths.length > 0;
   return {
     item,
     targetMonth,
@@ -246,12 +248,12 @@ export function getItemMonthSnapshot(item: PaymentItem, targetMonth: string): It
     amountInTargetMonth: isActiveInTargetMonth ? item.monthlyAmount : 0,
     installmentIndex: 1,
     isPaidInTargetMonth,
-    totalPaidInstallments: isPaidInTargetMonth ? 1 : 0,
-    remainingInstallments: isPaidInTargetMonth ? 0 : 1,
-    remainingDebt: isPaidInTargetMonth ? 0 : item.monthlyAmount,
+    totalPaidInstallments: isOneTimeCompleted ? 1 : 0,
+    remainingInstallments: isOneTimeCompleted ? 0 : 1,
+    remainingDebt: isOneTimeCompleted ? 0 : item.monthlyAmount,
     endMonth: addMonths(item.startMonth, shift),
-    progressPercent: isPaidInTargetMonth ? 100 : 0,
-    isCompleted: isPaidInTargetMonth,
+    progressPercent: isOneTimeCompleted ? 100 : 0,
+    isCompleted: isOneTimeCompleted,
   };
 }
 
@@ -301,7 +303,11 @@ export function getMonthlySummary(items: PaymentItem[], targetMonth: string): Mo
   for (const item of visibleItems) {
     const snap = getItemMonthSnapshot(item, targetMonth);
 
-    if (item.type === 'installment' && !snap.isCompleted) {
+    if (
+      (item.type === 'installment' || item.type === 'one_time') &&
+      !snap.isCompleted &&
+      snap.remainingDebt > 0
+    ) {
       overallRemainingInstallmentDebt += snap.remainingDebt;
       activeInstallmentCount += 1;
     }

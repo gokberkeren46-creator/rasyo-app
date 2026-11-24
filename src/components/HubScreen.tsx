@@ -304,7 +304,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
 
           <View style={styles.metricBox}>
             <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
-              🧾 Toplam Kalan Taksit Borcu
+              🧾 Toplam Kalan Borç
             </Text>
             <Text style={[styles.metricValue, { color: colors.accent }]}>
               {formatCurrency(monthlySummary.overallRemainingInstallmentDebt)}
