@@ -5,7 +5,7 @@ on:
 
 jobs:
   build-ios-ipa:
-    name: Build Unsigned iOS IPA (Finansal Tablo)
+    name: Build Unsigned iOS IPA (Rasyo v1.3.1)
     runs-on: macos-15
 
     steps:
@@ -41,6 +41,8 @@ jobs:
           fi
           if [ -n "$API_BASE" ]; then
             echo "EXPO_PUBLIC_API_BASE_URL=$API_BASE" >> .env
+          else
+            echo "EXPO_PUBLIC_API_BASE_URL=https://rasyo-by-ge.vercel.app" >> .env
           fi
 
       - name: Expo iOS Prebuild (CNG)
@@ -81,11 +83,11 @@ jobs:
           mkdir -p ipa_out/Payload
           cp -R "$APP_PATH" ipa_out/Payload/
           cd ipa_out
-          zip -qr ../FinansalTablo-unsigned.ipa Payload
+          zip -qr ../Rasyo-v1.3.1-unsigned.ipa Payload
 
       - name: IPA Dosyasını Yükle (Artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: FinansalTablo-ios-unsigned-ipa
-          path: FinansalTablo-unsigned.ipa
+          name: Rasyo-v1.3.1-ios-unsigned-ipa
+          path: Rasyo-v1.3.1-unsigned.ipa
           retention-days: 30
