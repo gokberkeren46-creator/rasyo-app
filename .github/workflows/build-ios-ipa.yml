@@ -6,7 +6,7 @@ on:
 jobs:
   build-ios-ipa:
     name: Build Unsigned iOS IPA (Rasyo v1.3.7)
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
       - name: Depoyu İndir
@@ -47,19 +47,6 @@ jobs:
 
       - name: Expo iOS Prebuild (CNG)
         run: npx expo prebuild --platform ios --clean --no-install
-
-      - name: Xcode 26 Seç (Swift 6.2)
-        run: |
-          ls -d /Applications/Xcode*.app
-          XCODE_26=$(find /Applications -maxdepth 1 -name "Xcode_26*.app" | sort | tail -n 1)
-          if [ -n "$XCODE_26" ]; then
-            echo "Selecting $XCODE_26"
-            sudo xcode-select -s "$XCODE_26/Contents/Developer"
-          else
-            echo "Warning: Xcode_26*.app not found on this runner!"
-          fi
-          xcodebuild -version
-          swift --version
 
       - name: CocoaPods Kur
         working-directory: ios
