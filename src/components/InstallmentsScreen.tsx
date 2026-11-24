@@ -446,6 +446,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
                       }
                       style={({ pressed }) => [
                         styles.bankCard,
+                        isWide && styles.bankCardWide,
                         {
                           backgroundColor: isSelected
                             ? chipPalette.badgeBg
@@ -1269,8 +1270,10 @@ const styles = StyleSheet.create({
     minWidth: 170,
     flexGrow: 1,
     flexBasis: 175,
-    maxWidth: 260,
     gap: 6,
+  },
+  bankCardWide: {
+    maxWidth: 260,
   },
   bankCardTop: {
     flexDirection: 'row',

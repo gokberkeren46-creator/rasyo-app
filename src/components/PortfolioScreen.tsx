@@ -1376,8 +1376,8 @@ const styles = StyleSheet.create({
   heroCard: {
     borderRadius: 20,
     borderWidth: 1,
-    padding: 20,
-    gap: 16,
+    padding: 16,
+    gap: 14,
   },
   heroHeaderRow: {
     flexDirection: 'row',
@@ -1426,14 +1426,14 @@ const styles = StyleSheet.create({
   },
   heroKpiRow: {
     borderTopWidth: 1,
-    paddingTop: 14,
+    paddingTop: 12,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 16,
+    gap: 12,
   },
   heroKpiBox: {
     flex: 1,
-    minWidth: 150,
+    minWidth: 130,
     gap: 3,
   },
   heroKpiLabel: {

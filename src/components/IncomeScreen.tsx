@@ -3177,6 +3177,7 @@ const styles = StyleSheet.create({
   },
   overallColHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
@@ -3185,10 +3186,12 @@ const styles = StyleSheet.create({
   overallColTitle: {
     fontSize: 13,
     fontWeight: '800',
+    flexShrink: 1,
   },
   overallColTotal: {
     fontSize: 15,
     fontWeight: '900',
+    flexShrink: 0,
   },
   overallItemRow: {
     borderRadius: 10,

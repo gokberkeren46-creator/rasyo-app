@@ -448,13 +448,15 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 
       {isNativePhone ? (
         <View
-          pointerEvents="box-none"
           style={[
             styles.floatingDockWrapNative,
             {
-              bottom: Math.max(insets.bottom, 10),
-              left: Math.max(12, insets.left + 4),
-              right: Math.max(12, insets.right + 4),
+              backgroundColor: themeMode === 'dark' ? '#181B24' : '#FFFFFF',
+              borderTopColor: colors.border,
+              paddingTop: 6,
+              paddingBottom: Math.max(insets.bottom, 8),
+              paddingLeft: Math.max(10, insets.left),
+              paddingRight: Math.max(10, insets.right),
             },
           ]}
         >
@@ -462,9 +464,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             style={[
               styles.bottomBarNative,
               {
-                backgroundColor: themeMode === 'dark' ? '#252834' : '#FFFFFF',
-                borderColor: colors.borderStrong,
-                shadowOpacity: themeMode === 'dark' ? 0.45 : 0.14,
+                backgroundColor: themeMode === 'dark' ? '#252834' : colors.surfaceMuted,
+                borderColor: colors.border,
+                shadowOpacity: themeMode === 'dark' ? 0.25 : 0.06,
               },
             ]}
           >
@@ -509,7 +511,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                   { color: activeScreen === 'cards' ? colors.primary : colors.textMuted },
                 ]}
               >
-                Kartlarım
+                Kartlar
               </Text>
             </Pressable>
 
@@ -664,7 +666,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                   { color: activeScreen === 'cards' ? colors.primary : colors.textMuted },
                 ]}
               >
-                Kartlarım
+                Kartlar
               </Text>
             </Pressable>
 
@@ -953,22 +955,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   floatingDockWrapNative: {
-    position: 'absolute',
-    zIndex: 50,
+    borderTopWidth: 1,
   },
   bottomBarNative: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 7,
-    paddingHorizontal: 8,
-    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: 28,
     borderWidth: 1,
     gap: 4,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowRadius: 16,
-    elevation: 12,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 10,
+    elevation: 4,
   },
   bottomTabNative: {
     flex: 1,
@@ -982,7 +983,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   bottomTabLabelNative: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     marginTop: 2,
   },
