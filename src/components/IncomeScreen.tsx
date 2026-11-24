@@ -937,7 +937,7 @@ export const IncomeScreen: React.FC = () => {
 
     const remainingInstallmentAndLoanDebt = monthlySummary.overallRemainingInstallmentDebt;
     const unpaidNonInstallmentThisMonth = monthlySummary.activeSnapshots
-      .filter((s) => s.item.type !== 'installment' && !s.isPaidInTargetMonth)
+      .filter((s) => s.item.type === 'recurring' && !s.isPaidInTargetMonth)
       .reduce((sum, s) => sum + s.amountInTargetMonth, 0);
 
     const totalAllDebts = remainingInstallmentAndLoanDebt + unpaidNonInstallmentThisMonth;
@@ -1471,21 +1471,23 @@ export const IncomeScreen: React.FC = () => {
               ]}
             >
               <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
-                🧾 Tüm Kalan Taksit &amp; Krediler →
+                🧾 Tüm Kalan Borçlar (Taksit, Kredi &amp; Tekil) →
               </Text>
               <Text style={[styles.overallItemVal, { color: colors.danger }]}>
                 −{formatCurrency(overallPosition.remainingInstallmentAndLoanDebt)}
               </Text>
             </Pressable>
 
-            <View style={[styles.overallItemRow, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
-                ⏳ Bu Ay Kalan Tekil Ödemeler
-              </Text>
-              <Text style={[styles.overallItemVal, { color: colors.danger }]}>
-                −{formatCurrency(overallPosition.unpaidNonInstallmentThisMonth)}
-              </Text>
-            </View>
+            {overallPosition.unpaidNonInstallmentThisMonth > 0 && (
+              <View style={[styles.overallItemRow, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
+                  ⏳ Bu Ay Kalan Düzenli Ödemeler
+                </Text>
+                <Text style={[styles.overallItemVal, { color: colors.danger }]}>
+                  −{formatCurrency(overallPosition.unpaidNonInstallmentThisMonth)}
+                </Text>
+              </View>
+            )}
           </View>
         </View>
       </View>
