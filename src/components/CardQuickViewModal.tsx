@@ -338,6 +338,11 @@ const CardQuickViewBody: React.FC<{
 
   return (
     <View style={styles.backdrop}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityLabel="Kapat"
+      />
         <View
           style={[
             styles.modalCard,

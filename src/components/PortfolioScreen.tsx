@@ -219,6 +219,11 @@ const PortfolioFormContent: React.FC<PortfolioFormContentProps> = ({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.modalBackdrop}
     >
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityLabel="Kapat"
+      />
       <View
         style={[
           styles.modalCard,

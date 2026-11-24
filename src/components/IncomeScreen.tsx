@@ -240,6 +240,11 @@ const IncomeFormContent: React.FC<{
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.backdrop}
     >
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityLabel="Kapat"
+      />
       <View
         style={[
           styles.modalCard,

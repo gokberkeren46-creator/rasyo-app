@@ -643,6 +643,11 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.modalBackdrop}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => void handleFinish()}
+          accessibilityLabel="Kapat"
+        />
         <View
           style={[
             styles.modalCard,
