@@ -173,6 +173,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     const clean = pinInput.replace(/\D/g, '');
     if (clean.length === 0) {
       await savePinCode(null);
+      setPinInput('');
       setPinFeedback('PIN kilidi kaldırıldı.');
       return;
     }
@@ -181,7 +182,14 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       return;
     }
     await savePinCode(clean);
+    setPinInput(clean);
     setPinFeedback('PIN kilidi kaydedildi.');
+  };
+
+  const handleRemovePin = async () => {
+    await savePinCode(null);
+    setPinInput('');
+    setPinFeedback('PIN kilidi kaldırıldı.');
   };
 
   const handleCopyJson = async () => {
@@ -650,8 +658,8 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               🔒 Kişisel PIN Kilidi (İsteğe Bağlı)
             </Text>
             <Text style={[styles.helperText, { color: colors.textMuted }]}>
-              Uygulama açılışında 4+ haneli şifre sorması için PIN belirleyebilir,
-              kaldırmak için kutuyu boş bırakıp Kaydet&apos;e basabilirsin.
+              Uygulama açılışında 4+ haneli şifre sorması için PIN belirleyebilir, dilediğinde
+              &quot;PIN Kaldır&quot; ile kapatabilirsin.
             </Text>
 
             <View style={styles.pinRow}>
@@ -679,8 +687,10 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               >
                 <Text style={styles.primaryBtnText}>PIN Kaydet</Text>
               </Pressable>
+            </View>
 
-              {pinCode && (
+            {pinCode && (
+              <View style={styles.pinActionsRow}>
                 <Pressable
                   onPress={() => {
                     onClose();
@@ -692,11 +702,23 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                   ]}
                 >
                   <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                    Kilitle
+                    🔒 Kilitle
                   </Text>
                 </Pressable>
-              )}
-            </View>
+
+                <Pressable
+                  onPress={() => void handleRemovePin()}
+                  style={[
+                    styles.secondaryBtn,
+                    { backgroundColor: colors.dangerSoft, borderColor: 'transparent' },
+                  ]}
+                >
+                  <Text style={[styles.secondaryBtnText, { color: colors.danger }]}>
+                    🗑️ PIN Kaldır
+                  </Text>
+                </Pressable>
+              </View>
+            )}
 
             {pinFeedback && (
               <Text style={[styles.metaLine, { color: colors.accent }]}>{pinFeedback}</Text>
@@ -1033,6 +1055,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   pinRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pinActionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',

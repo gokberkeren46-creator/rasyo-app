@@ -267,7 +267,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                   },
                 ]}
               >
-                <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
+                <Text numberOfLines={1} style={[styles.smallBtnText, { color: colors.textSecondary }]}>
                   📖 Yönergeler
                 </Text>
               </Pressable>
@@ -283,29 +283,29 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                   },
                 ]}
               >
-                <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
+                <Text numberOfLines={1} style={[styles.smallBtnText, { color: colors.textSecondary }]}>
                   {themeMode === 'dark' ? '☀️ Açık' : '🌙 Koyu'}
                 </Text>
               </Pressable>
-
-              {pinCode && (
-                <Pressable
-                  onPress={lockApp}
-                  style={({ pressed }) => [
-                    styles.smallBtn,
-                    {
-                      backgroundColor: colors.surfaceElevated,
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                    🔒 Kilitle
-                  </Text>
-                </Pressable>
-              )}
             </View>
+
+            {pinCode && (
+              <Pressable
+                onPress={lockApp}
+                style={({ pressed }) => [
+                  styles.lockFullBtn,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
+                  🔒 Uygulamayı Kilitle
+                </Text>
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -648,7 +648,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   sidebarFooter: {
-    gap: 10,
+    gap: 8,
     paddingTop: 14,
   },
   syncPill: {
@@ -681,6 +681,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 999,
     paddingVertical: 9,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+  },
+  lockFullBtn: {
+    width: '100%',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
     alignItems: 'center',
   },
   smallBtnText: {
