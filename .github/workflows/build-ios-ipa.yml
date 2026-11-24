@@ -6,7 +6,7 @@ on:
 jobs:
   build-ios-ipa:
     name: Build Unsigned iOS IPA (Rasyo v1.3.7)
-    runs-on: macos-26
+    runs-on: macos-15
 
     steps:
       - name: Depoyu İndir
