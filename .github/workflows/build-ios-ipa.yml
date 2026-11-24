@@ -5,7 +5,7 @@ on:
 
 jobs:
   build-ios-ipa:
-    name: Build Unsigned iOS IPA (Rasyo v1.3.3)
+    name: Build Unsigned iOS IPA (Rasyo v1.3.4)
     runs-on: macos-26
 
     steps:
@@ -85,11 +85,11 @@ jobs:
           mkdir -p ipa_out/Payload
           cp -R "$APP_PATH" ipa_out/Payload/
           cd ipa_out
-          zip -qr ../Rasyo-v1.3.3-unsigned.ipa Payload
+          zip -qr ../Rasyo-v1.3.4-unsigned.ipa Payload
 
       - name: IPA Dosyasını Yükle (Artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: Rasyo-v1.3.3-ios-unsigned-ipa
-          path: Rasyo-v1.3.3-unsigned.ipa
+          name: Rasyo-v1.3.4-ios-unsigned-ipa
+          path: Rasyo-v1.3.4-unsigned.ipa
           retention-days: 30

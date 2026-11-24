@@ -17,7 +17,7 @@ import {
   getMonthlySummary,
   resolveEffectiveDueDate,
 } from './installmentMath';
-import { computePortfolioSummary } from './portfolioApi';
+import { computePortfolioSummary, getHoldingDailyChangeTry } from './portfolioApi';
 
 const PAYMENT_REMINDER_CHANNEL_ID = 'payment-reminders';
 const MAX_HORIZON_DAYS = 45;
@@ -178,48 +178,72 @@ function buildPaymentNotificationCopy(bucket: ScheduledReminderBucket): {
   body: string;
 } {
   const entries = Array.from(bucket.entries.values()).sort((a, b) => b.amount - a.amount);
-  let body = '';
-  if (entries.length === 1) {
-    const single = entries[0];
-    body = `Yarın (${bucket.dueDateLabel}) ${single.isLoan ? 'kredi' : 'kart'} ödemen var: ${
-      single.cardName
-    } (${formatCurrency(single.amount)})`;
-  } else {
-    const totalAmount = entries.reduce((sum, item) => sum + item.amount, 0);
-    const preview = entries
-      .slice(0, 3)
-      .map((item) => `${item.cardName} (${formatCurrency(item.amount)})`)
-      .join(', ');
-    const overflow = entries.length > 3 ? ` ve ${entries.length - 3} diğer` : '';
-    body = `Yarın (${bucket.dueDateLabel}) ${entries.length} kart/kredi ödemen var: ${preview}${overflow} • Toplam: ${formatCurrency(
-      totalAmount
-    )}`;
-  }
+  const totalAmount = entries.reduce((sum, item) => sum + item.amount, 0);
 
   return {
-    title: '‼️ Yarın Ödeme Günü — Rasyo',
+    title: `‼️ Yarın Ödeme: ${formatCurrency(totalAmount)}`,
+    body: entries.map((item) => `${item.cardName}: ${formatCurrency(item.amount)}`).join('\n'),
+  };
+}
+
+function formatSignedCurrency(amount: number): string {
+  const sign = amount >= 0 ? '+' : '-';
+  return `${sign}${formatCurrency(Math.abs(amount))}`;
+}
+
+function formatSignedPercent(percent: number): string {
+  const sign = percent >= 0 ? '+' : '-';
+  return `${sign}%${Math.abs(percent).toFixed(2).replace('.', ',')}`;
+}
+
+function buildTefasNotificationCopy(
+  totalValue: number,
+  dailyChange: number,
+  dailyChangePercent: number,
+  perFundRows: { code: string; delta: number }[]
+): { title: string; body: string } {
+  const arrow = dailyChange >= 0 ? '▲' : '▼';
+  const pctFormatted = formatSignedPercent(dailyChangePercent);
+  const changeFormatted = formatSignedCurrency(dailyChange);
+
+  const sortedAsc = [...perFundRows].sort((a, b) => a.delta - b.delta);
+  const body =
+    sortedAsc.length > 0
+      ? sortedAsc.map((row) => `${row.code}: ${formatSignedCurrency(row.delta)}`).join('\n')
+      : `Fon portföyü günlük değişim: ${pctFormatted} (${changeFormatted})`;
+
+  return {
+    title: `${arrow} Fonlar: ${formatCurrency(totalValue)} • ${pctFormatted} (${changeFormatted})`,
     body,
   };
 }
 
-function buildPortfolioNotificationCopy(
-  assetType: 'tefas' | 'bist',
+function buildBistNotificationCopy(
   totalValue: number,
   dailyChange: number,
   dailyChangePercent: number
 ): { title: string; body: string } {
-  const isPositive = dailyChange >= 0;
-  const emoji = isPositive ? '👍' : '👎';
-  const sign = isPositive ? '+' : '-';
-  const pctFormatted = Math.abs(dailyChangePercent).toFixed(2).replace('.', ',');
-  const changeFormatted = `${sign}${formatCurrency(Math.abs(dailyChange))}`;
-  const groupLabel = assetType === 'tefas' ? 'fonlar' : 'hisseler';
-  const verb = isPositive ? 'kazandırdı' : 'kaybetti';
+  const arrow = dailyChange >= 0 ? '▲' : '▼';
+  const pctFormatted = formatSignedPercent(dailyChangePercent);
+  const changeFormatted = formatSignedCurrency(dailyChange);
 
   return {
-    title: `${emoji} Günlük ${assetType === 'tefas' ? 'Fon' : 'Hisse'} Özeti — Rasyo`,
-    body: `Bugün portföyünüzde bulunan ${formatCurrency(totalValue)} ${groupLabel} size ${sign}%${pctFormatted} (${changeFormatted}) ${verb}.`,
+    title: `${arrow} Hisseler: ${formatCurrency(totalValue)} • ${pctFormatted} (${changeFormatted})`,
+    body: `Hisse portföyü günlük değişim: ${pctFormatted} (${changeFormatted})`,
   };
+}
+
+function aggregatePerFundChanges(tefasHoldings: PortfolioHolding[]): {
+  code: string;
+  delta: number;
+}[] {
+  const byCode = new Map<string, number>();
+  for (const h of tefasHoldings) {
+    const code = (h.code || h.name || 'FON').trim().toUpperCase();
+    const delta = getHoldingDailyChangeTry(h);
+    byCode.set(code, (byCode.get(code) ?? 0) + delta);
+  }
+  return Array.from(byCode.entries()).map(([code, delta]) => ({ code, delta }));
 }
 
 function getUpcomingTsi1030Weekdays(now: Date, limit: number): Date[] {
@@ -300,6 +324,7 @@ export async function syncPaymentReminderNotifications(
       const weekdaySlots = getUpcomingTsi1030Weekdays(now, MAX_PORTFOLIO_WEEKDAYS);
       const tefasSummary =
         tefasHoldings.length > 0 ? computePortfolioSummary(tefasHoldings, null) : null;
+      const tefasPerFund = tefasHoldings.length > 0 ? aggregatePerFundChanges(tefasHoldings) : [];
       const bistSummary =
         bistHoldings.length > 0 ? computePortfolioSummary(bistHoldings, null) : null;
 
@@ -307,11 +332,11 @@ export async function syncPaymentReminderNotifications(
         if (syncToken !== latestSyncToken) return;
 
         if (tefasSummary && tefasSummary.totalValue > 0) {
-          const { title, body } = buildPortfolioNotificationCopy(
-            'tefas',
+          const { title, body } = buildTefasNotificationCopy(
             tefasSummary.totalValue,
             tefasSummary.totalDailyChange,
-            tefasSummary.totalDailyChangePercent
+            tefasSummary.totalDailyChangePercent,
+            tefasPerFund
           );
           await scheduleNotificationAsync({
             content: {
@@ -329,8 +354,7 @@ export async function syncPaymentReminderNotifications(
         }
 
         if (bistSummary && bistSummary.totalValue > 0) {
-          const { title, body } = buildPortfolioNotificationCopy(
-            'bist',
+          const { title, body } = buildBistNotificationCopy(
             bistSummary.totalValue,
             bistSummary.totalDailyChange,
             bistSummary.totalDailyChangePercent
@@ -357,8 +381,8 @@ export async function syncPaymentReminderNotifications(
 }
 
 /**
- * Triggers 3 immediate test notifications (payment ‼️, TEFAS fund 👍/👎, BIST stock 👍/👎)
- * so the user can verify permissions and visual appearance on iPhone, Android, or Tablet.
+ * Triggers 3 immediate test notifications (‼️ payment, ▲/▼ TEFAS funds, ▲/▼ BIST stocks)
+ * so the user can verify permissions and visual layout on iPhone, Android, or Tablet.
  */
 export async function sendTestNotifications(
   items: PaymentItem[],
@@ -389,8 +413,8 @@ export async function sendTestNotifications(
       upcomingBuckets.length > 0 && upcomingBuckets[0].entries.size > 0
         ? buildPaymentNotificationCopy(upcomingBuckets[0])
         : {
-            title: '‼️ Yarın Ödeme Günü — Rasyo (Deneme)',
-            body: `Yarın (Örnek) kart ödemen var: AxessTroy (${formatCurrency(4500)})`,
+            title: `‼️ Yarın Ödeme: ${formatCurrency(27166.88)}`,
+            body: `AxessTroy: ${formatCurrency(9300.88)}\nBabam Enpara: ${formatCurrency(17866)}`,
           };
 
     const tefasHoldings = portfolioHoldings.filter((h) => h.assetType === 'tefas');
@@ -398,26 +422,29 @@ export async function sendTestNotifications(
       tefasHoldings.length > 0 ? computePortfolioSummary(tefasHoldings, null) : null;
     const tefasCopy =
       tefasSummary && tefasSummary.totalValue > 0
-        ? buildPortfolioNotificationCopy(
-            'tefas',
+        ? buildTefasNotificationCopy(
             tefasSummary.totalValue,
             tefasSummary.totalDailyChange,
-            tefasSummary.totalDailyChangePercent
+            tefasSummary.totalDailyChangePercent,
+            aggregatePerFundChanges(tefasHoldings)
           )
-        : buildPortfolioNotificationCopy('tefas', 125000, 1812.5, 1.45);
+        : buildTefasNotificationCopy(125000, 1812.5, 1.45, [
+            { code: 'AFT', delta: -120 },
+            { code: 'TTE', delta: 340 },
+            { code: 'MAC', delta: 1592.5 },
+          ]);
 
     const bistHoldings = portfolioHoldings.filter((h) => h.assetType === 'bist');
     const bistSummary =
       bistHoldings.length > 0 ? computePortfolioSummary(bistHoldings, null) : null;
     const bistCopy =
       bistSummary && bistSummary.totalValue > 0
-        ? buildPortfolioNotificationCopy(
-            'bist',
+        ? buildBistNotificationCopy(
             bistSummary.totalValue,
             bistSummary.totalDailyChange,
             bistSummary.totalDailyChangePercent
           )
-        : buildPortfolioNotificationCopy('bist', 85000, -1105, -1.28);
+        : buildBistNotificationCopy(85000, -1105, -1.28);
 
     const testPayloads = [paymentCopy, tefasCopy, bistCopy];
 
@@ -441,7 +468,7 @@ export async function sendTestNotifications(
 
     return {
       ok: true,
-      msg: '3 deneme bildirimi (‼️ Ödeme, Fon ve Hisse) gönderildi; 1-3 saniye içinde ekrana gelecektir.',
+      msg: '3 deneme bildirimi (‼️ Ödeme, ▲/▼ Fonlar ve ▲/▼ Hisseler) gönderildi; 1-3 saniye içinde görünecektir.',
     };
   } catch (err) {
     return {
