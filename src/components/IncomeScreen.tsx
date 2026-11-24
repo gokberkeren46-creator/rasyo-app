@@ -1014,7 +1014,7 @@ export const IncomeScreen: React.FC = () => {
     >
       {/* Top Header & Month Navigator */}
       <View style={[styles.headerRow, Platform.OS === 'web' && styles.headerRowWeb]}>
-        <View style={[styles.headerLeft, Platform.OS === 'web' && styles.headerLeftWeb]}>
+        <View style={Platform.OS === 'web' ? styles.headerLeftWeb : styles.headerLeft}>
           <Text style={[styles.pageTitle, { color: colors.text }]}>
             💰 Gelir Yönetimi & Net Denge
           </Text>
@@ -2316,7 +2316,6 @@ const styles = StyleSheet.create({
     minWidth: 220,
   },
   headerLeftWeb: {
-    flex: 0,
     width: '100%',
   },
   pageTitle: {
