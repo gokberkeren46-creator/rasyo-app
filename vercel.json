@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
+  "crons": [
+    {
+      "path": "/api/daily-snapshot",
+      "schedule": "30 19 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",

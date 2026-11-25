@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -137,7 +136,7 @@ export const InstallmentsScreen: React.FC<InstallmentsScreenProps> = ({
         styles.content,
         {
           paddingHorizontal: isWide ? 32 : 16,
-          paddingBottom: Platform.OS !== 'web' && !isWide ? 116 : 44,
+          paddingBottom: !isWide ? 116 : 44,
         },
       ]}
       showsVerticalScrollIndicator={false}

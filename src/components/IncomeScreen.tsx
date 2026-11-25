@@ -43,6 +43,7 @@ import {
 } from '../utils/installmentMath';
 import { formatWholeTry } from '../utils/portfolioApi';
 import { AppFooter } from './AppFooter';
+import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { CurrencyFlagIcon } from './CurrencyFlagIcon';
 import { MonthNavigator } from './MonthNavigator';
 
@@ -786,6 +787,7 @@ export const IncomeScreen: React.FC = () => {
   const [adjustAmountInput, setAdjustAmountInput] = useState('');
   const [isAdjusting, setIsAdjusting] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  const [historyModalVisible, setHistoryModalVisible] = useState(false);
   const [editingIncome, setEditingIncome] = useState<IncomeItem | null>(null);
   const [manualEditOpen, setManualEditOpen] = useState(false);
   const [manualRateInput, setManualRateInput] = useState('');
@@ -1352,10 +1354,28 @@ export const IncomeScreen: React.FC = () => {
       >
         <View style={styles.overallTopRow}>
           <View style={styles.overallHeadlineBlock}>
-            <View style={[styles.overallEyebrowPill, { backgroundColor: colors.primarySoft }]}>
-              <Text style={[styles.overallEyebrowText, { color: colors.primary }]}>
-                🌐 GENEL BİLANÇO
-              </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <View style={[styles.overallEyebrowPill, { backgroundColor: colors.primarySoft }]}>
+                <Text style={[styles.overallEyebrowText, { color: colors.primary }]}>
+                  🌐 GENEL BİLANÇO
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setHistoryModalVisible(true)}
+                style={({ pressed }) => [
+                  styles.overallEyebrowPill,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: colors.borderStrong,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.overallEyebrowText, { color: colors.text }]}>
+                  🕒 Geçmiş &amp; Değişimler
+                </Text>
+              </Pressable>
             </View>
             <Text style={[styles.overallTitle, { color: colors.text }]}>
               🏛️ Genel Finansal Durum (Tüm Varlıklar &amp; Borçlar)
@@ -2310,6 +2330,11 @@ export const IncomeScreen: React.FC = () => {
           />
         ) : null}
       </Modal>
+
+      <BalanceHistoryModal
+        visible={historyModalVisible}
+        onClose={() => setHistoryModalVisible(false)}
+      />
 
       <AppFooter />
     </ScrollView>

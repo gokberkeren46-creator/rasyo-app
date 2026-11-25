@@ -510,3 +510,83 @@ export function createDefaultCardAccounts(): CardAccount[] {
 }
 
 export const INSTALLMENT_PRESETS = [2, 3, 4, 6, 9, 12];
+
+
+// -----------------------------------------------------------------------------
+// Daily Genel Bilanço Snapshot & Diff Types
+// -----------------------------------------------------------------------------
+
+export interface SnapshotDebtItem {
+  id: string;
+  title: string;
+  cardName: string;
+  type: PaymentType;
+  isLoan: boolean;
+  remaining: number;
+  paidCount: number;
+  totalInstallments: number;
+}
+
+export interface SnapshotIncomeItem {
+  id: string;
+  title: string;
+  category: IncomeCategory;
+  frequency: IncomeFrequency;
+  amountTry: number;
+  pendingFutureTry: number;
+  isReceived: boolean;
+}
+
+export interface SnapshotHoldingItem {
+  id: string;
+  code: string;
+  name: string;
+  assetType: PortfolioAssetType;
+  quantity: number;
+  unitPrice: number;
+  totalValue: number;
+}
+
+export interface SnapshotDetails {
+  debts: SnapshotDebtItem[];
+  incomes: SnapshotIncomeItem[];
+  holdings: SnapshotHoldingItem[];
+}
+
+export interface DailyBalanceSnapshot {
+  id?: string;
+  snapshotDate: string; // 'YYYY-MM-DD' (Europe/Istanbul)
+  takenAt: string; // ISO timestamp
+  source: 'cron' | 'manual';
+  monthKey: string; // 'YYYY-MM'
+  overallNet: number;
+  totalAssetsAndIncome: number;
+  portfolioValue: number;
+  monthlyIncomeValue: number;
+  pendingFutureIncome: number;
+  totalAllDebts: number;
+  remainingDebt: number;
+  unpaidRecurringThisMonth: number;
+  details: SnapshotDetails;
+}
+
+export interface SnapshotDiffItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  changeKind: 'added' | 'removed' | 'paid' | 'updated';
+  netImpact: number; // positive = improves overall net, negative = worsens overall net
+  amountDelta: number; // raw category change
+}
+
+export interface SnapshotDiffResult {
+  olderDate: string;
+  newerDate: string;
+  netDelta: number;
+  portfolioDelta: number;
+  incomeDelta: number;
+  debtDelta: number;
+  debtChanges: SnapshotDiffItem[];
+  incomeChanges: SnapshotDiffItem[];
+  holdingChanges: SnapshotDiffItem[];
+}

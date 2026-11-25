@@ -6,6 +6,7 @@ import {
   BankKey,
   CardAccount,
   CardNetwork,
+  DailyBalanceSnapshot,
   IncomeCategory,
   IncomeCurrency,
   IncomeFrequency,
@@ -15,6 +16,7 @@ import {
   PaymentType,
   PortfolioAssetType,
   PortfolioHolding,
+  SnapshotDetails,
   SubPaymentEntry,
   SupabaseConfig,
   SupabaseUserInfo,
@@ -991,4 +993,95 @@ export async function syncAllModulesWithSupabase(
 
   const result: AllModulesData = { paymentItems, cards, incomes, portfolioHoldings };
   return { ...result, latestTimestampMs: getMaxAllModulesTimestampMs(result) };
+}
+
+
+// -----------------------------------------------------------------------------
+// Daily Genel Bilanço Snapshots
+// -----------------------------------------------------------------------------
+
+interface SupabaseDailySnapshotRow {
+  id: string;
+  user_id: string;
+  snapshot_date: string;
+  taken_at: string;
+  source: string;
+  month_key: string;
+  overall_net: number | string;
+  total_assets_and_income: number | string;
+  portfolio_value: number | string;
+  monthly_income_value: number | string;
+  pending_future_income: number | string;
+  total_all_debts: number | string;
+  remaining_debt: number | string;
+  unpaid_recurring_this_month: number | string;
+  details: SnapshotDetails | null;
+}
+
+export async function fetchDailySnapshotsFromSupabase(
+  config: SupabaseConfig,
+  userId: string
+): Promise<DailyBalanceSnapshot[]> {
+  const client = createDynamicSupabaseClient(config);
+  if (!client) return [];
+  const { data, error } = await client
+    .from('daily_balance_snapshots')
+    .select('*')
+    .eq('user_id', userId)
+    .order('snapshot_date', { ascending: false })
+    .limit(180);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return ((data ?? []) as SupabaseDailySnapshotRow[]).map((row) => ({
+    id: row.id,
+    snapshotDate: row.snapshot_date,
+    takenAt: row.taken_at,
+    source: row.source === 'cron' ? 'cron' : 'manual',
+    monthKey: row.month_key,
+    overallNet: Number(row.overall_net) || 0,
+    totalAssetsAndIncome: Number(row.total_assets_and_income) || 0,
+    portfolioValue: Number(row.portfolio_value) || 0,
+    monthlyIncomeValue: Number(row.monthly_income_value) || 0,
+    pendingFutureIncome: Number(row.pending_future_income) || 0,
+    totalAllDebts: Number(row.total_all_debts) || 0,
+    remainingDebt: Number(row.remaining_debt) || 0,
+    unpaidRecurringThisMonth: Number(row.unpaid_recurring_this_month) || 0,
+    details: row.details ?? { debts: [], incomes: [], holdings: [] },
+  }));
+}
+
+export async function upsertDailySnapshotToSupabase(
+  config: SupabaseConfig,
+  userId: string,
+  snapshot: DailyBalanceSnapshot
+): Promise<void> {
+  const client = createDynamicSupabaseClient(config);
+  if (!client) return;
+  const { error } = await client.from('daily_balance_snapshots').upsert(
+    {
+      user_id: userId,
+      snapshot_date: snapshot.snapshotDate,
+      taken_at: snapshot.takenAt,
+      source: snapshot.source,
+      month_key: snapshot.monthKey,
+      overall_net: snapshot.overallNet,
+      total_assets_and_income: snapshot.totalAssetsAndIncome,
+      portfolio_value: snapshot.portfolioValue,
+      monthly_income_value: snapshot.monthlyIncomeValue,
+      pending_future_income: snapshot.pendingFutureIncome,
+      total_all_debts: snapshot.totalAllDebts,
+      remaining_debt: snapshot.remainingDebt,
+      unpaid_recurring_this_month: snapshot.unpaidRecurringThisMonth,
+      details: snapshot.details,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id,snapshot_date' }
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }
