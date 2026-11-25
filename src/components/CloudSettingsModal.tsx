@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
 import {
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -98,6 +99,62 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   const [jsonText, setJsonText] = useState('');
   const [jsonFeedback, setJsonFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<{
+    ok: boolean;
+    hasUpdate?: boolean;
+    latestVersion?: string;
+    apkUrl?: string;
+    releaseUrl: string;
+    msg: string;
+  } | null>(null);
+
+  const handleCheckAndroidUpdate = async () => {
+    setIsCheckingUpdate(true);
+    setUpdateInfo(null);
+    const fallbackReleaseUrl =
+      'https://github.com/gokberkeren46-creator/rasyo-app/releases/latest';
+    try {
+      const apiBase =
+        process.env.EXPO_PUBLIC_API_BASE_URL || 'https://rasyo-by-ge.vercel.app';
+      const resp = await fetch(`${apiBase}/api/latest-android-release`, {
+        cache: 'no-store',
+      });
+      const data = await resp.json();
+      const currentClean = APP_VERSION_LABEL.replace(/^v\.?/i, '').trim();
+      if (data?.ok && data.latestVersion) {
+        const latestClean = String(data.latestVersion).replace(/^v\.?/i, '').trim();
+        const isNewer = latestClean !== currentClean;
+        setUpdateInfo({
+          ok: true,
+          hasUpdate: isNewer,
+          latestVersion: latestClean,
+          apkUrl: data.apkUrl || data.releaseUrl || fallbackReleaseUrl,
+          releaseUrl: data.releaseUrl || fallbackReleaseUrl,
+          msg: isNewer
+            ? `Yeni sürüm hazır: v.${latestClean} (Mevcut: ${APP_VERSION_LABEL})`
+            : `En güncel sürümü kullanıyorsun (${APP_VERSION_LABEL}).`,
+        });
+      } else {
+        setUpdateInfo({
+          ok: false,
+          releaseUrl: data?.releaseUrl || fallbackReleaseUrl,
+          msg:
+            data?.error ||
+            'Otomatik sürüm kontrolü yapılamadı. Aşağıdan GitHub Sürümleri sayfasını açabilirsin.',
+        });
+      }
+    } catch {
+      setUpdateInfo({
+        ok: false,
+        releaseUrl: fallbackReleaseUrl,
+        msg: 'Sunucuya ulaşılamadı. Aşağıdan GitHub Sürümleri sayfasını açabilirsin.',
+      });
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
 
   const handleConnectSupabase = async () => {
     if (!urlInput.trim() || !anonKeyInput.trim()) {
@@ -817,6 +874,89 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
               { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
             ]}
           >
+            {Platform.OS === 'android' && (
+              <View
+                style={{
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  padding: 14,
+                  gap: 10,
+                  backgroundColor: colors.surfaceMuted,
+                  borderColor: colors.border,
+                  marginBottom: 14,
+                }}
+              >
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  📲 Android Uygulama Güncellemesi
+                </Text>
+                <Text style={[styles.helperText, { color: colors.textMuted }]}>
+                  Mevcut sürüm: {APP_VERSION_LABEL} • Yeni sürüm yayınlandığında tek tıkla GitHub
+                  üzerinden en son Rasyo APK dosyasını indirip kurabilirsin.
+                </Text>
+
+                <View style={styles.btnRow}>
+                  <Pressable
+                    onPress={() => void handleCheckAndroidUpdate()}
+                    disabled={isCheckingUpdate}
+                    style={[
+                      styles.primaryBtn,
+                      {
+                        backgroundColor: colors.primary,
+                        opacity: isCheckingUpdate ? 0.7 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {isCheckingUpdate
+                        ? 'Kontrol ediliyor...'
+                        : '🔍 Güncellemeleri Kontrol Et'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() =>
+                      void Linking.openURL(
+                        updateInfo?.apkUrl ||
+                          updateInfo?.releaseUrl ||
+                          'https://github.com/gokberkeren46-creator/rasyo-app/releases/latest'
+                      )
+                    }
+                    style={[
+                      styles.secondaryBtn,
+                      {
+                        backgroundColor: colors.primarySoft,
+                        borderColor: colors.primary,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
+                      {updateInfo?.hasUpdate && updateInfo.latestVersion
+                        ? `⬇️ v.${updateInfo.latestVersion} APK İndir & Kur`
+                        : '📦 GitHub En Son APK'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {updateInfo && (
+                  <Text
+                    style={[
+                      styles.helperText,
+                      {
+                        color: updateInfo.ok
+                          ? updateInfo.hasUpdate
+                            ? colors.primary
+                            : colors.success
+                          : colors.warning,
+                        fontWeight: '700',
+                      },
+                    ]}
+                  >
+                    {updateInfo.msg}
+                  </Text>
+                )}
+              </View>
+            )}
+
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               📦 Tam Yedekleme v2 (Tüm 4 Modül)
             </Text>
