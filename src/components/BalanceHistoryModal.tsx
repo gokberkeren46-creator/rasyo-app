@@ -11,7 +11,7 @@ import {
 import { useFinance } from '../context/FinanceContext';
 import { getThemeColors } from '../theme/colors';
 import { DailyBalanceSnapshot, SnapshotDiffItem } from '../types/finance';
-import { formatCurrency } from '../utils/installmentMath';
+import { formatCurrency, formatMonthLabel } from '../utils/installmentMath';
 import { formatWholeTry } from '../utils/portfolioApi';
 import {
   buildCurrentDailySnapshot,
@@ -56,8 +56,42 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [monthFilter, setMonthFilter] = useState<string>('all');
   const [olderDate, setOlderDate] = useState<string | null>(null);
   const [newerDate, setNewerDate] = useState<string | null>(null);
+
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of snapshots) {
+      if (s.snapshotDate && s.snapshotDate.length >= 7) {
+        set.add(s.snapshotDate.slice(0, 7));
+      }
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [snapshots]);
+
+  const filteredSnapshots = useMemo(() => {
+    if (monthFilter === 'all') return snapshots;
+    return snapshots.filter((s) => s.snapshotDate.startsWith(monthFilter));
+  }, [snapshots, monthFilter]);
+
+  const handleSelectMonthFilter = (nextMonth: string) => {
+    setMonthFilter(nextMonth);
+    const nextList =
+      nextMonth === 'all'
+        ? snapshots
+        : snapshots.filter((s) => s.snapshotDate.startsWith(nextMonth));
+    if (nextList.length >= 2) {
+      setNewerDate(nextList[0].snapshotDate);
+      setOlderDate(nextList[1].snapshotDate);
+    } else if (nextList.length === 1) {
+      setNewerDate(nextList[0].snapshotDate);
+      setOlderDate(null);
+    } else {
+      setNewerDate(null);
+      setOlderDate(null);
+    }
+  };
 
   useEffect(() => {
     if (!visible) return;
@@ -263,17 +297,78 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
               </View>
             ) : (
               <>
+                {/* Month Filter Strip */}
+                {availableMonths.length > 0 && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.miniChips}
+                  >
+                    <Pressable
+                      onPress={() => handleSelectMonthFilter('all')}
+                      style={[
+                        styles.miniChip,
+                        {
+                          backgroundColor:
+                            monthFilter === 'all' ? colors.primarySoft : colors.surfaceMuted,
+                          borderColor:
+                            monthFilter === 'all' ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.miniChipText,
+                          { color: monthFilter === 'all' ? colors.primary : colors.text },
+                        ]}
+                      >
+                        Tümü ({snapshots.length})
+                      </Text>
+                    </Pressable>
+                    {availableMonths.map((mk) => {
+                      const count = snapshots.filter((s) =>
+                        s.snapshotDate.startsWith(mk)
+                      ).length;
+                      const isActive = monthFilter === mk;
+                      return (
+                        <Pressable
+                          key={`mf_${mk}`}
+                          onPress={() => handleSelectMonthFilter(mk)}
+                          style={[
+                            styles.miniChip,
+                            {
+                              backgroundColor: isActive
+                                ? colors.primarySoft
+                                : colors.surfaceMuted,
+                              borderColor: isActive ? colors.primary : colors.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.miniChipText,
+                              { color: isActive ? colors.primary : colors.text },
+                            ]}
+                          >
+                            {formatMonthLabel(mk, false)} ({count})
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+
                 {/* Daily Snapshot Strip */}
                 <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  📅 Kayıtlı Günler ({snapshots.length})
+                  📅 Kayıtlı Günler ({filteredSnapshots.length})
                 </Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.dateStrip}
                 >
-                  {snapshots.map((snap, idx) => {
-                    const prev = snapshots[idx + 1];
+                  {filteredSnapshots.map((snap, idx) => {
+                    const prev = filteredSnapshots[idx + 1];
                     const dayDelta = prev ? snap.overallNet - prev.overallNet : null;
                     const isNewer = snap.snapshotDate === newerDate;
                     const isOlder = snap.snapshotDate === olderDate;
@@ -346,7 +441,7 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
                 </ScrollView>
 
                 {/* Two-date comparison selectors */}
-                {snapshots.length >= 2 && (
+                {filteredSnapshots.length >= 2 && (
                   <View style={styles.compareControls}>
                     <View style={styles.compareCol}>
                       <Text style={[styles.compareLabel, { color: colors.textMuted }]}>
@@ -357,7 +452,7 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={styles.miniChips}
                       >
-                        {snapshots.map((s) => (
+                        {filteredSnapshots.map((s) => (
                           <Pressable
                             key={`old_${s.snapshotDate}`}
                             onPress={() => setOlderDate(s.snapshotDate)}
@@ -391,7 +486,7 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={styles.miniChips}
                       >
-                        {snapshots.map((s) => (
+                        {filteredSnapshots.map((s) => (
                           <Pressable
                             key={`new_${s.snapshotDate}`}
                             onPress={() => setNewerDate(s.snapshotDate)}

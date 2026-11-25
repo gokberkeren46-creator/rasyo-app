@@ -1028,8 +1028,7 @@ export async function fetchDailySnapshotsFromSupabase(
     .from('daily_balance_snapshots')
     .select('*')
     .eq('user_id', userId)
-    .order('snapshot_date', { ascending: false })
-    .limit(180);
+    .order('snapshot_date', { ascending: false });
 
   if (error) {
     throw new Error(error.message);

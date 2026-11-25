@@ -25,7 +25,7 @@ function mergeSnapshots(
       map.set(s.snapshotDate, s);
     }
   }
-  return sortSnapshotsDesc(Array.from(map.values())).slice(0, 180);
+  return sortSnapshotsDesc(Array.from(map.values()));
 }
 
 export async function loadLocalSnapshots(): Promise<DailyBalanceSnapshot[]> {
@@ -42,7 +42,7 @@ export async function loadLocalSnapshots(): Promise<DailyBalanceSnapshot[]> {
 
 export async function saveLocalSnapshots(list: DailyBalanceSnapshot[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(LOCAL_SNAPSHOTS_KEY, JSON.stringify(sortSnapshotsDesc(list).slice(0, 180)));
+    await AsyncStorage.setItem(LOCAL_SNAPSHOTS_KEY, JSON.stringify(sortSnapshotsDesc(list)));
   } catch {
     // Ignore storage errors
   }
