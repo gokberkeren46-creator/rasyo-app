@@ -15,6 +15,7 @@ import { APP_VERSION_LABEL } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import { sendTestNotifications } from '../utils/paymentNotifications';
+import { AppIcon } from './AppIcon';
 
 interface CloudSettingsModalProps {
   visible: boolean;
@@ -421,9 +422,12 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       >
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <View style={styles.headerTextWrap}>
-            <Text style={[styles.title, { color: colors.text }]}>
-              ☁️ Bulut Hesabı & Ayarlar
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              <AppIcon name="settings" size={18} color={colors.primary} />
+              <Text style={[styles.title, { color: colors.text }]}>
+                Bulut Hesabı &amp; Ayarlar
+              </Text>
+            </View>
             <Pressable onPress={handleVersionTap} hitSlop={8}>
               <Text style={[styles.subtitle, { color: colors.textMuted }]}>
                 {APP_VERSION_LABEL}

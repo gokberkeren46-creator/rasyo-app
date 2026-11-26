@@ -22,6 +22,7 @@ import {
   loadAllDailySnapshots,
   saveDailySnapshotEverywhere,
 } from '../utils/snapshotStorage';
+import { AppIcon } from './AppIcon';
 
 interface BalanceHistoryModalProps {
   visible: boolean;
@@ -231,9 +232,12 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <View style={styles.headerTextWrap}>
-              <Text style={[styles.title, { color: colors.text }]}>
-                🕒 Genel Bilanço Geçmişi & Değişimler
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <AppIcon name="history" size={18} color={colors.primary} />
+                <Text style={[styles.title, { color: colors.text }]}>
+                  Genel Bilanço Geçmişi &amp; Değişimler
+                </Text>
+              </View>
               <Text style={[styles.subtitle, { color: colors.textMuted }]}>
                 Her gün TSİ 22:30&apos;da otomatik snapshot alınır • İki günü karşılaştır
               </Text>
@@ -242,7 +246,7 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
               onPress={onClose}
               style={[styles.closeBtn, { backgroundColor: colors.surfaceElevated }]}
             >
-              <Text style={[styles.closeBtnText, { color: colors.textSecondary }]}>✕</Text>
+              <AppIcon name="close" size={16} color={colors.textSecondary} />
             </Pressable>
           </View>
 

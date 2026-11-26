@@ -14,6 +14,7 @@ import { APP_VERSION } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import { ActiveScreen } from '../types/finance';
+import { AppIcon, AppIconName } from './AppIcon';
 
 const logoLightSource = require('../../assets/logo-light.png');
 const logoDarkSource = require('../../assets/logo-dark.png');
@@ -56,8 +57,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
   const syncMeta = (() => {
     if (!supabaseUser) {
       return {
-        label: '💾 Yerel Kayıt',
-        shortLabel: isNativePhone ? '💾 Yerel' : '💾 Yerel Kayıt',
+        label: 'Yerel Kayıt',
+        shortLabel: 'Yerel',
+        icon: 'cloud-off' as AppIconName,
         dot: colors.warning,
         bg: colors.warningSoft,
         saveOnTap: false,
@@ -65,8 +67,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     }
     if (supabaseStatus === 'syncing') {
       return {
-        label: '🔄 Buluta kaydediliyor...',
-        shortLabel: isNativePhone ? '🔄 Kayıt' : '🔄 Kaydediliyor...',
+        label: 'Buluta kaydediliyor...',
+        shortLabel: 'Kayıt',
+        icon: 'sync' as AppIconName,
         dot: colors.accent,
         bg: colors.accentSoft,
         saveOnTap: false,
@@ -74,8 +77,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     }
     if (supabaseStatus === 'error') {
       return {
-        label: '⚠️ Kaydedilemedi • Tekrar Dene',
-        shortLabel: isNativePhone ? '⚠️ Hata' : '⚠️ Tekrar Dene',
+        label: 'Kaydedilemedi • Tekrar Dene',
+        shortLabel: 'Hata',
+        icon: 'alert' as AppIconName,
         dot: colors.danger,
         bg: colors.dangerSoft,
         saveOnTap: true,
@@ -83,16 +87,18 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     }
     if (hasPendingCloudSync || pendingChangeCount > 0) {
       return {
-        label: '💾 Yerel Kayıt • Buluta Kaydet',
-        shortLabel: isNativePhone ? '💾 Kaydet' : '💾 Buluta Kaydet',
+        label: 'Yerel Kayıt • Buluta Kaydet',
+        shortLabel: 'Kaydet',
+        icon: 'upload' as AppIconName,
         dot: colors.warning,
         bg: colors.warningSoft,
         saveOnTap: true,
       };
     }
     return {
-      label: '☁️ Yedekleme Açık',
-      shortLabel: isNativePhone ? '☁️ Bulut' : '☁️ Yedekleme Açık',
+      label: 'Yedekleme Açık',
+      shortLabel: 'Bulut',
+      icon: 'cloud' as AppIconName,
       dot: colors.success,
       bg: colors.successSoft,
       saveOnTap: false,
@@ -120,19 +126,19 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
       ? 10
       : Math.max(insets.bottom, Platform.OS === 'ios' ? 16 : 10) + 6;
 
-  const navItems: { key: ActiveScreen; icon: string; label: string; badge?: number }[] = [
-    { key: 'hub', icon: '🏠', label: 'Genel Özet Ekranı' },
+  const navItems: { key: ActiveScreen; icon: AppIconName; label: string; badge?: number }[] = [
+    { key: 'hub', icon: 'home', label: 'Genel Özet Ekranı' },
     {
       key: 'installments',
-      icon: '💳',
+      icon: 'card',
       label: 'Taksit & Ödemeler',
       badge: monthlySummary.unpaidCount > 0 ? monthlySummary.unpaidCount : undefined,
     },
-    { key: 'cards', icon: '🏦', label: 'Kartlarım & Kredilerim' },
-    { key: 'incomes', icon: '💰', label: 'Gelirler & Net Denge' },
+    { key: 'cards', icon: 'bank', label: 'Kartlarım & Kredilerim' },
+    { key: 'incomes', icon: 'wallet', label: 'Gelirler & Net Denge' },
     {
       key: 'portfolio',
-      icon: '📈',
+      icon: 'chart',
       label: 'Portföy & Yatırımlar',
       badge: portfolioSummary.holdingsCount > 0 ? portfolioSummary.holdingsCount : undefined,
     },
@@ -186,10 +192,17 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             onPress={onOpenAddModal}
             style={({ pressed }) => [
               styles.primaryCta,
-              { backgroundColor: colors.primary, opacity: pressed ? 0.88 : 1 },
+              {
+                backgroundColor: colors.primary,
+                opacity: pressed ? 0.88 : 1,
+                flexDirection: 'row',
+                justifyContent: 'center',
+                gap: 7,
+              },
             ]}
           >
-            <Text style={styles.primaryCtaText}>➕ Yeni Ödeme / Taksit</Text>
+            <AppIcon name="plus" size={16} color="#FFFFFF" strokeWidth={2.4} />
+            <Text style={styles.primaryCtaText}>Yeni Ödeme / Taksit</Text>
           </Pressable>
 
           <View style={styles.navList}>
@@ -212,7 +225,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                   ]}
                 >
                   <View style={styles.sidebarItemLeft}>
-                    <Text style={styles.navEmoji}>{item.icon}</Text>
+                    <AppIcon
+                      name={item.icon}
+                      size={18}
+                      color={active ? colors.primary : colors.textMuted}
+                    />
                     <Text
                       style={[
                         styles.sidebarItemText,
@@ -247,12 +264,13 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               ]}
             >
               <View style={[styles.syncDot, { backgroundColor: syncMeta.dot }]} />
+              <AppIcon name={syncMeta.icon} size={15} color={colors.text} />
               <Text style={[styles.syncText, { color: colors.text }]}>{syncMeta.label}</Text>
               <Pressable
                 onPress={onOpenSettingsModal}
                 hitSlop={8}
               >
-                <Text style={[styles.syncGear, { color: colors.textMuted }]}>⚙️</Text>
+                <AppIcon name="settings" size={15} color={colors.textMuted} />
               </Pressable>
             </Pressable>
 
@@ -265,11 +283,15 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                     backgroundColor: colors.surfaceElevated,
                     borderColor: colors.border,
                     opacity: pressed ? 0.8 : 1,
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 5,
                   },
                 ]}
               >
+                <AppIcon name="book" size={14} color={colors.textSecondary} />
                 <Text numberOfLines={1} style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  📖 Yönergeler
+                  Yönergeler
                 </Text>
               </Pressable>
 
@@ -281,11 +303,19 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                     backgroundColor: colors.surfaceElevated,
                     borderColor: colors.border,
                     opacity: pressed ? 0.8 : 1,
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 5,
                   },
                 ]}
               >
+                <AppIcon
+                  name={themeMode === 'dark' ? 'sun' : 'moon'}
+                  size={14}
+                  color={colors.textSecondary}
+                />
                 <Text numberOfLines={1} style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  {themeMode === 'dark' ? '☀️ Açık' : '🌙 Koyu'}
+                  {themeMode === 'dark' ? 'Açık' : 'Koyu'}
                 </Text>
               </Pressable>
             </View>
@@ -299,11 +329,15 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                     backgroundColor: colors.surfaceElevated,
                     borderColor: colors.border,
                     opacity: pressed ? 0.8 : 1,
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 6,
                   },
                 ]}
               >
+                <AppIcon name="lock" size={14} color={colors.textSecondary} />
                 <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  🔒 Uygulamayı Kilitle
+                  Uygulamayı Kilitle
                 </Text>
               </Pressable>
             )}
@@ -376,6 +410,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             ]}
           >
             <View style={[styles.syncDot, { backgroundColor: syncMeta.dot }]} />
+            <AppIcon name={syncMeta.icon} size={13} color={colors.text} />
             <Text
               numberOfLines={1}
               style={[
@@ -396,9 +431,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-              ⚙️
-            </Text>
+            <AppIcon name="settings" size={15} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -409,9 +442,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-              📖
-            </Text>
+            <AppIcon name="book" size={15} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -422,9 +453,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-              {themeMode === 'dark' ? '☀️' : '🌙'}
-            </Text>
+            <AppIcon
+              name={themeMode === 'dark' ? 'sun' : 'moon'}
+              size={15}
+              color={colors.textSecondary}
+            />
           </Pressable>
 
           {pinCode && (
@@ -436,9 +469,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
               ]}
             >
-              <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-                🔒
-              </Text>
+              <AppIcon name="lock" size={14} color={colors.textSecondary} />
             </Pressable>
           )}
         </View>
@@ -462,9 +493,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             style={[
               styles.bottomBarNative,
               {
-                backgroundColor: themeMode === 'dark' ? '#252834' : '#FFFFFF',
+                backgroundColor: themeMode === 'dark' ? '#1C1C1E' : '#FFFFFF',
                 borderColor: colors.borderStrong,
-                shadowOpacity: themeMode === 'dark' ? 0.45 : 0.14,
+                shadowOpacity: themeMode === 'dark' ? 0.5 : 0.12,
               },
             ]}
           >
@@ -476,7 +507,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               ]}
             >
               <View style={styles.tabIconWrap}>
-                <Text style={styles.bottomTabIconNative}>💳</Text>
+                <AppIcon
+                  name="card"
+                  size={20}
+                  color={activeScreen === 'installments' ? colors.primary : colors.textMuted}
+                />
                 {monthlySummary.unpaidCount > 0 && (
                   <View style={[styles.mobileBadge, { backgroundColor: colors.warning }]}>
                     <Text style={styles.mobileBadgeText}>{monthlySummary.unpaidCount}</Text>
@@ -501,7 +536,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 activeScreen === 'cards' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              <Text style={styles.bottomTabIconNative}>🏦</Text>
+              <AppIcon
+                name="bank"
+                size={20}
+                color={activeScreen === 'cards' ? colors.primary : colors.textMuted}
+              />
               <Text
                 numberOfLines={1}
                 style={[
@@ -523,7 +562,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 },
               ]}
             >
-              <Text style={styles.bottomTabCenterIconNative}>🏠</Text>
+              <AppIcon
+                name="home"
+                size={22}
+                color={activeScreen === 'hub' ? '#FFFFFF' : colors.primary}
+              />
               <Text
                 numberOfLines={1}
                 style={[
@@ -542,7 +585,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 activeScreen === 'incomes' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              <Text style={styles.bottomTabIconNative}>💰</Text>
+              <AppIcon
+                name="wallet"
+                size={20}
+                color={activeScreen === 'incomes' ? colors.primary : colors.textMuted}
+              />
               <Text
                 numberOfLines={1}
                 style={[
@@ -562,7 +609,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               ]}
             >
               <View style={styles.tabIconWrap}>
-                <Text style={styles.bottomTabIconNative}>📈</Text>
+                <AppIcon
+                  name="chart"
+                  size={20}
+                  color={activeScreen === 'portfolio' ? colors.primary : colors.textMuted}
+                />
                 {portfolioSummary.holdingsCount > 0 && (
                   <View style={[styles.mobileBadge, { backgroundColor: colors.primary }]}>
                     <Text style={styles.mobileBadgeText}>

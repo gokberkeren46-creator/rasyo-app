@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ThemeColors } from '../theme/colors';
 import { formatMonthLabel, getCurrentMonthKey } from '../utils/installmentMath';
+import { AppIcon } from './AppIcon';
 
 interface MonthNavigatorProps {
   selectedMonth: string;
@@ -31,10 +32,14 @@ export const MonthNavigator: React.FC<MonthNavigatorProps> = ({
               backgroundColor: colors.primarySoft,
               borderColor: colors.primary,
               opacity: pressed ? 0.8 : 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
             },
           ]}
         >
-          <Text style={[styles.todayBtnText, { color: colors.primary }]}>📍 Bugüne Dön</Text>
+          <AppIcon name="pin" size={14} color={colors.primary} />
+          <Text style={[styles.todayBtnText, { color: colors.primary }]}>Bugüne Dön</Text>
         </Pressable>
       )}
 
@@ -55,12 +60,13 @@ export const MonthNavigator: React.FC<MonthNavigatorProps> = ({
             { backgroundColor: pressed ? colors.surfaceMuted : 'transparent' },
           ]}
         >
-          <Text style={[styles.arrowText, { color: colors.text }]}>‹</Text>
+          <AppIcon name="chevron-left" size={17} color={colors.text} />
         </Pressable>
 
         <View style={styles.labelWrap}>
+          <AppIcon name="calendar" size={15} color={colors.primary} />
           <Text style={[styles.monthText, { color: colors.text }]}>
-            📅 {formatMonthLabel(selectedMonth)}
+            {formatMonthLabel(selectedMonth)}
           </Text>
           {isCurrentMonth && (
             <View style={[styles.currentDot, { backgroundColor: colors.success }]} />
@@ -75,7 +81,7 @@ export const MonthNavigator: React.FC<MonthNavigatorProps> = ({
             { backgroundColor: pressed ? colors.surfaceMuted : 'transparent' },
           ]}
         >
-          <Text style={[styles.arrowText, { color: colors.text }]}>›</Text>
+          <AppIcon name="chevron-right" size={17} color={colors.text} />
         </Pressable>
       </View>
     </View>

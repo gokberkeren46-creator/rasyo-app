@@ -43,6 +43,7 @@ import {
 } from '../utils/installmentMath';
 import { formatWholeTry } from '../utils/portfolioApi';
 import { AppFooter } from './AppFooter';
+import { AppIcon } from './AppIcon';
 import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { CurrencyFlagIcon } from './CurrencyFlagIcon';
 import { MonthNavigator } from './MonthNavigator';
@@ -1355,9 +1356,20 @@ export const IncomeScreen: React.FC = () => {
         <View style={styles.overallTopRow}>
           <View style={styles.overallHeadlineBlock}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.overallEyebrowPill, { backgroundColor: colors.primarySoft }]}>
+              <View
+                style={[
+                  styles.overallEyebrowPill,
+                  {
+                    backgroundColor: colors.primarySoft,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                  },
+                ]}
+              >
+                <AppIcon name="sparkles" size={12} color={colors.primary} />
                 <Text style={[styles.overallEyebrowText, { color: colors.primary }]}>
-                  🌐 GENEL BİLANÇO
+                  GENEL BİLANÇO
                 </Text>
               </View>
               <Pressable
@@ -1369,16 +1381,20 @@ export const IncomeScreen: React.FC = () => {
                     borderWidth: 1,
                     borderColor: colors.borderStrong,
                     opacity: pressed ? 0.8 : 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
                   },
                 ]}
               >
+                <AppIcon name="history" size={12} color={colors.text} />
                 <Text style={[styles.overallEyebrowText, { color: colors.text }]}>
-                  🕒 Geçmiş &amp; Değişimler
+                  Geçmiş &amp; Değişimler
                 </Text>
               </Pressable>
             </View>
             <Text style={[styles.overallTitle, { color: colors.text }]}>
-              🏛️ Genel Finansal Durum (Tüm Varlıklar &amp; Borçlar)
+              Genel Finansal Durum (Tüm Varlıklar &amp; Borçlar)
             </Text>
             <Text style={[styles.overallSubtitle, { color: colors.textMuted }]}>
               Portföy bakiyen + {formatMonthLabel(selectedMonth, true)} gelirlerin ile tüm kalan
