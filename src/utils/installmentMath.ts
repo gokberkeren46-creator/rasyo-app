@@ -667,11 +667,11 @@ export function getStatementRecency(
 
   const thisMonthStmtUtc = makeClampedDayUtc(year, month, safeDay);
   const lastStmtUtc =
-    thisMonthStmtUtc <= todayUtc
+    thisMonthStmtUtc < todayUtc
       ? thisMonthStmtUtc
       : makeClampedDayUtc(year, month - 1, safeDay);
   const nextStmtUtc =
-    thisMonthStmtUtc <= todayUtc
+    thisMonthStmtUtc < todayUtc
       ? makeClampedDayUtc(year, month + 1, safeDay)
       : thisMonthStmtUtc;
 
