@@ -4,7 +4,6 @@ import { useFinance } from '../context/FinanceContext';
 import { getThemeColors } from '../theme/colors';
 import { formatCurrency, formatMonthLabel } from '../utils/installmentMath';
 import { formatWholeTry } from '../utils/portfolioApi';
-import { GlassCard } from './GlassCard';
 
 interface LiveOverallBalanceCardProps {
   variant?: 'compact' | 'full';
@@ -14,7 +13,10 @@ interface LiveOverallBalanceCardProps {
 /**
  * Live Genel Bilanço card — always anchored to the real current month & all-time
  * assets/debts via `useFinance().liveOverallPosition`, completely invariant when
- * the user navigates across months or toggles income received/pending state.
+ * the user navigates across months.
+ *
+ * Assets = Portfolio (TEFAS + BIST) + Current Cash Balance (`mevcut_bakiye`)
+ *        + Unreceived pending incomes/receivables (current + other months).
  */
 export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
   variant = 'full',
@@ -51,12 +53,12 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
 
   if (variant === 'compact') {
     return (
-      <GlassCard
-        mode={themeMode}
-        elevated
-        borderRadius={24}
-        style={styles.cardOuter}
-        contentStyle={styles.compactContent}
+      <View
+        style={[
+          styles.cardBase,
+          styles.compactContent,
+          { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+        ]}
       >
         <View style={styles.compactTopRow}>
           <View style={styles.pillRow}>
@@ -72,8 +74,8 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
                 {
                   backgroundColor: colors.surfaceElevated,
                   borderWidth: 1,
-                  borderColor: colors.glassBorder,
-                  opacity: pressed ? 0.78 : 1,
+                  borderColor: colors.borderStrong,
+                  opacity: pressed ? 0.8 : 1,
                 },
               ]}
             >
@@ -94,7 +96,8 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
               🏛️ Genel Finansal Durum
             </Text>
             <Text style={[styles.compactSub, { color: colors.textMuted }]}>
-              Ay seçiminden bağımsız tüm varlık, gelir ve kalan borçlarının anlık net sonucu
+              Ay seçiminden bağımsız anlık son durum: Portföy + mevcut nakit + bekleyen alacaklar ve
+              tüm kalan borçlar
             </Text>
           </View>
           <Text style={[styles.compactNetAmount, { color: netColor }]}>{formattedNet}</Text>
@@ -113,7 +116,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             ]}
           >
             <Text style={[styles.compactStatLabel, { color: colors.success }]}>
-              ➕ Artılar (Varlık + Gelir)
+              ➕ Artılar (Varlık + Alacak)
             </Text>
             <Text style={[styles.compactStatVal, { color: colors.success }]}>
               +{formatCurrency(liveOverallPosition.totalAssetsAndIncome)}
@@ -139,17 +142,17 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             </Text>
           </Pressable>
         </View>
-      </GlassCard>
+      </View>
     );
   }
 
   return (
-    <GlassCard
-      mode={themeMode}
-      elevated
-      borderRadius={24}
-      style={styles.cardOuter}
-      contentStyle={styles.fullContent}
+    <View
+      style={[
+        styles.cardBase,
+        styles.fullContent,
+        { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+      ]}
     >
       <View style={styles.fullTopRow}>
         <View style={styles.fullHeadlineBlock}>
@@ -166,7 +169,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
                 {
                   backgroundColor: colors.surfaceElevated,
                   borderWidth: 1,
-                  borderColor: colors.glassBorder,
+                  borderColor: colors.borderStrong,
                   opacity: pressed ? 0.8 : 1,
                 },
               ]}
@@ -180,8 +183,8 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             🏛️ Genel Finansal Durum (Tüm Varlıklar &amp; Borçlar)
           </Text>
           <Text style={[styles.fullSubtitle, { color: colors.textMuted }]}>
-            Ay seçiminden bağımsız anlık son durum: Portföy + {refMonthShort} gelirleri ve bekleyen
-            alacaklar ile tüm kalan taksit, kredi ve ödemelerinin toplam net sonucu
+            Ay seçiminden bağımsız anlık son durum: Portföy + mevcut nakit + henüz gelmemiş
+            alacakların ile tüm kalan taksit, kredi ve ödemelerinin toplam net sonucu
           </Text>
         </View>
 
@@ -203,7 +206,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
         >
           <View style={styles.colHeader}>
             <Text style={[styles.colTitle, { color: colors.success }]}>
-              ➕ Artılar (Varlık + Gelir)
+              ➕ Artılar (Varlık + Alacak)
             </Text>
             <Text style={[styles.colTotal, { color: colors.success }]}>
               +{formatCurrency(liveOverallPosition.totalAssetsAndIncome)}
@@ -225,22 +228,24 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             </Text>
           </Pressable>
 
-          <View style={[styles.itemRow, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-              💵 {refMonthShort} Gelirleri (Güncel Ay)
-            </Text>
-            <Text style={[styles.itemValue, { color: colors.success }]}>
-              +{formatCurrency(liveOverallPosition.currentMonthIncomeValue)}
-            </Text>
-          </View>
-
-          {liveOverallPosition.pendingFutureIncomeTotal > 0 && (
+          {liveOverallPosition.currentCashBalance > 0 && (
             <View style={[styles.itemRow, { backgroundColor: colors.surface }]}>
               <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-                📅 Diğer Aylardaki Alacak &amp; Gelirler
+                💰 Mevcut Bakiye (Nakit)
               </Text>
               <Text style={[styles.itemValue, { color: colors.success }]}>
-                +{formatCurrency(liveOverallPosition.pendingFutureIncomeTotal)}
+                +{formatCurrency(liveOverallPosition.currentCashBalance)}
+              </Text>
+            </View>
+          )}
+
+          {liveOverallPosition.totalPendingIncome > 0 && (
+            <View style={[styles.itemRow, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
+                ⏳ Henüz Gelmemiş Gelir &amp; Alacaklar
+              </Text>
+              <Text style={[styles.itemValue, { color: colors.success }]}>
+                +{formatCurrency(liveOverallPosition.totalPendingIncome)}
               </Text>
             </View>
           )}
@@ -289,13 +294,15 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
           )}
         </View>
       </View>
-    </GlassCard>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  cardOuter: {
+  cardBase: {
     width: '100%',
+    borderWidth: 1,
+    borderRadius: 20,
   },
   compactContent: {
     padding: 18,

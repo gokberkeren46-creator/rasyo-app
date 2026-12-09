@@ -244,9 +244,10 @@ export interface UpdateSubEntryInput {
 export interface LiveOverallPosition {
   referenceMonth: string;
   portfolioValue: number;
-  currentMonthIncomeValue: number;
-  pendingFutureIncomeTotal: number;
-  pendingFutureIncomeCount: number;
+  currentCashBalance: number;
+  pendingCurrentMonthIncome: number;
+  pendingOtherMonthsIncome: number;
+  totalPendingIncome: number;
   totalAssetsAndIncome: number;
   remainingInstallmentAndLoanDebt: number;
   unpaidNonInstallmentCurrentMonth: number;
@@ -3179,6 +3180,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   // Always anchored to the real current month, completely independent of `selectedMonth`
+  // Only counts portfolio + cash balance + UNRECEIVED incomes/receivables (no double-counting)
   const liveOverallPosition = useMemo<LiveOverallPosition>(() => {
     const referenceMonth = getCurrentMonthKey();
     const currentMonthSummary = getMonthlySummary(items, referenceMonth);
@@ -3189,14 +3191,22 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       exchangeRates
     );
     const portfolioValue = Math.round(portfolioSummary.totalValue);
-    const currentMonthIncomeValue = currentMonthIncome.totalIncome;
-    const pendingFutureIncome = getOtherMonthsPendingIncome(
+    const currentCashBalance = currentMonthIncome.activeSnapshots
+      .filter((s) => s.item.category === 'mevcut_bakiye')
+      .reduce((sum, s) => sum + s.amountInTargetMonth, 0);
+    const pendingCurrentMonthIncome = currentMonthIncome.activeSnapshots
+      .filter((s) => s.item.category !== 'mevcut_bakiye' && !s.isReceivedInTargetMonth)
+      .reduce((sum, s) => sum + s.amountInTargetMonth, 0);
+    const pendingOtherMonths = getOtherMonthsPendingIncome(
       incomes,
       referenceMonth,
       exchangeRates
     );
+    const pendingOtherMonthsIncome = pendingOtherMonths.total;
+    const totalPendingIncome =
+      Math.round((pendingCurrentMonthIncome + pendingOtherMonthsIncome) * 100) / 100;
     const totalAssetsAndIncome =
-      portfolioValue + currentMonthIncomeValue + pendingFutureIncome.total;
+      Math.round((portfolioValue + currentCashBalance + totalPendingIncome) * 100) / 100;
 
     const remainingInstallmentAndLoanDebt =
       currentMonthSummary.overallRemainingInstallmentDebt;
@@ -3205,15 +3215,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .reduce((sum, s) => sum + s.amountInTargetMonth, 0);
 
     const totalAllDebts =
-      remainingInstallmentAndLoanDebt + unpaidNonInstallmentCurrentMonth;
-    const overallNet = totalAssetsAndIncome - totalAllDebts;
+      Math.round((remainingInstallmentAndLoanDebt + unpaidNonInstallmentCurrentMonth) * 100) /
+      100;
+    const overallNet = Math.round((totalAssetsAndIncome - totalAllDebts) * 100) / 100;
 
     return {
       referenceMonth,
       portfolioValue,
-      currentMonthIncomeValue,
-      pendingFutureIncomeTotal: pendingFutureIncome.total,
-      pendingFutureIncomeCount: pendingFutureIncome.count,
+      currentCashBalance,
+      pendingCurrentMonthIncome,
+      pendingOtherMonthsIncome,
+      totalPendingIncome,
       totalAssetsAndIncome,
       remainingInstallmentAndLoanDebt,
       unpaidNonInstallmentCurrentMonth,
