@@ -237,7 +237,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
           {liveOverallPosition.pendingFutureIncomeTotal > 0 && (
             <View style={[styles.itemRow, { backgroundColor: colors.surface }]}>
               <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-                ⏳ Hesaba Henüz Gelmemiş Ödemeler
+                📅 Diğer Aylardaki Alacak &amp; Gelirler
               </Text>
               <Text style={[styles.itemValue, { color: colors.success }]}>
                 +{formatCurrency(liveOverallPosition.pendingFutureIncomeTotal)}

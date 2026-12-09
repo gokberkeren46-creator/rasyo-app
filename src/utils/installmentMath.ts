@@ -834,10 +834,11 @@ export function getOtherMonthsPendingIncome(
     for (const monthKey of candidateMonths) {
       if (monthKey === selectedMonth) continue;
       const snap = getIncomeMonthSnapshot(item, monthKey, rates);
+      const isFutureMonth = monthKey > selectedMonth;
       if (
         snap.isActiveInTargetMonth &&
         snap.amountInTargetMonth > 0 &&
-        !snap.isReceivedInTargetMonth
+        (isFutureMonth || !snap.isReceivedInTargetMonth)
       ) {
         total += snap.amountInTargetMonth;
         count += 1;
