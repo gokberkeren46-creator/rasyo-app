@@ -14,6 +14,7 @@ import { APP_VERSION } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import { ActiveScreen } from '../types/finance';
+import { GlassCard } from './GlassCard';
 
 const logoLightSource = require('../../assets/logo-light.png');
 const logoDarkSource = require('../../assets/logo-dark.png');
@@ -336,9 +337,23 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             ? 'Portföy & Yatırımlar'
             : 'Gelir Yönetimi & Net Denge';
 
-  // Mobile Layout (iOS 27 Liquid Glass on Web; Floating Opaque 5-Tab Bar on Native Phone)
+  // Mobile Layout (Apple Liquid Glass Header + Floating 5-Tab Liquid Glass Capsule)
   return (
     <View style={[styles.rootMobile, { backgroundColor: colors.bg }]}>
+      <View pointerEvents="none" style={styles.ambientLayer}>
+        <View
+          style={[
+            styles.ambientOrbTop,
+            { backgroundColor: colors.ambientGlowPrimary },
+          ]}
+        />
+        <View
+          style={[
+            styles.ambientOrbBottom,
+            { backgroundColor: colors.ambientGlowAccent },
+          ]}
+        />
+      </View>
       <View
         style={[
           styles.mobileHeader,
@@ -458,15 +473,13 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             },
           ]}
         >
-          <View
-            style={[
-              styles.bottomBarNative,
-              {
-                backgroundColor: themeMode === 'dark' ? '#252834' : '#FFFFFF',
-                borderColor: colors.borderStrong,
-                shadowOpacity: themeMode === 'dark' ? 0.45 : 0.14,
-              },
-            ]}
+          <GlassCard
+            mode={themeMode}
+            elevated
+            intensity={72}
+            borderRadius={30}
+            style={styles.bottomBarGlassOuter}
+            contentStyle={styles.bottomBarNative}
           >
             <Pressable
               onPress={() => setActiveScreen('installments')}
@@ -581,7 +594,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 Portföy
               </Text>
             </Pressable>
-          </View>
+          </GlassCard>
         </View>
       ) : (
         <View
@@ -1060,5 +1073,32 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '800',
+  },
+  ambientLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    overflow: 'hidden',
+  },
+  ambientOrbTop: {
+    position: 'absolute',
+    top: -90,
+    right: -60,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+  },
+  ambientOrbBottom: {
+    position: 'absolute',
+    bottom: -80,
+    left: -70,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+  },
+  bottomBarGlassOuter: {
+    width: '100%',
   },
 });

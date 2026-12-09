@@ -39,12 +39,11 @@ import {
   getIncomeMonthSnapshot,
   getMonthlyIncomeSummary,
   getMonthlySummary,
-  getOtherMonthsPendingIncome,
 } from '../utils/installmentMath';
-import { formatWholeTry } from '../utils/portfolioApi';
 import { AppFooter } from './AppFooter';
 import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { CurrencyFlagIcon } from './CurrencyFlagIcon';
+import { LiveOverallBalanceCard } from './LiveOverallBalanceCard';
 import { MonthNavigator } from './MonthNavigator';
 
 type ForecastSpan = 2 | 3 | 6 | 9 | 12;
@@ -760,8 +759,6 @@ export const IncomeScreen: React.FC = () => {
     themeMode,
     monthlySummary,
     monthlyIncomeSummary,
-    portfolioSummary,
-    setActiveScreen,
     updateIncomeItem,
     deleteIncomeItem,
     toggleIncomeMonthReceived,
@@ -937,40 +934,6 @@ export const IncomeScreen: React.FC = () => {
       return true;
     });
   }, [activeMonthSnapshots, filterMode, searchQuery]);
-
-  const overallPosition = useMemo(() => {
-    const portfolioValue = Math.round(portfolioSummary.totalValue);
-    const monthlyIncomeValue = monthlyIncomeSummary.totalIncome;
-    const pendingFutureIncome = getOtherMonthsPendingIncome(incomes, selectedMonth, exchangeRates);
-    const totalAssetsAndIncome = portfolioValue + monthlyIncomeValue + pendingFutureIncome.total;
-
-    const remainingInstallmentAndLoanDebt = monthlySummary.overallRemainingInstallmentDebt;
-    const unpaidNonInstallmentThisMonth = monthlySummary.activeSnapshots
-      .filter((s) => s.item.type === 'recurring' && !s.isPaidInTargetMonth)
-      .reduce((sum, s) => sum + s.amountInTargetMonth, 0);
-
-    const totalAllDebts = remainingInstallmentAndLoanDebt + unpaidNonInstallmentThisMonth;
-    const overallNet = totalAssetsAndIncome - totalAllDebts;
-
-    return {
-      portfolioValue,
-      monthlyIncomeValue,
-      pendingFutureIncomeTotal: pendingFutureIncome.total,
-      pendingFutureIncomeCount: pendingFutureIncome.count,
-      totalAssetsAndIncome,
-      remainingInstallmentAndLoanDebt,
-      unpaidNonInstallmentThisMonth,
-      totalAllDebts,
-      overallNet,
-    };
-  }, [
-    portfolioSummary.totalValue,
-    monthlyIncomeSummary.totalIncome,
-    incomes,
-    selectedMonth,
-    exchangeRates,
-    monthlySummary,
-  ]);
 
   const openAddIncome = () => {
     setEditingIncome(null);
@@ -1345,199 +1308,11 @@ export const IncomeScreen: React.FC = () => {
         )}
       </View>
 
-      {/* Overall Balance Sheet Card (All Assets + Monthly Income vs All Remaining Debts) */}
-      <View
-        style={[
-          styles.overallCard,
-          { backgroundColor: colors.surface, borderColor: colors.borderStrong },
-        ]}
-      >
-        <View style={styles.overallTopRow}>
-          <View style={styles.overallHeadlineBlock}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.overallEyebrowPill, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.overallEyebrowText, { color: colors.primary }]}>
-                  🌐 GENEL BİLANÇO
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setHistoryModalVisible(true)}
-                style={({ pressed }) => [
-                  styles.overallEyebrowPill,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: colors.borderStrong,
-                    opacity: pressed ? 0.8 : 1,
-                  },
-                ]}
-              >
-                <Text style={[styles.overallEyebrowText, { color: colors.text }]}>
-                  🕒 Geçmiş &amp; Değişimler
-                </Text>
-              </Pressable>
-            </View>
-            <Text style={[styles.overallTitle, { color: colors.text }]}>
-              🏛️ Genel Finansal Durum (Tüm Varlıklar &amp; Borçlar)
-            </Text>
-            <Text style={[styles.overallSubtitle, { color: colors.textMuted }]}>
-              Portföy bakiyen + {formatMonthLabel(selectedMonth, true)} gelirlerin ile tüm kalan
-              taksit, kredi ve ödemelerinin toplam net sonucu
-            </Text>
-          </View>
-
-          <View style={styles.overallNetRight}>
-            <Text
-              style={[
-                styles.overallNetAmount,
-                {
-                  color:
-                    overallPosition.overallNet > 0
-                      ? colors.success
-                      : overallPosition.overallNet < 0
-                        ? colors.danger
-                        : colors.text,
-                },
-              ]}
-            >
-              {overallPosition.overallNet > 0
-                ? `+${formatCurrency(overallPosition.overallNet)}`
-                : formatCurrency(overallPosition.overallNet)}
-            </Text>
-
-            <View
-              style={[
-                styles.overallStatusBadge,
-                {
-                  backgroundColor:
-                    overallPosition.overallNet > 0
-                      ? colors.successSoft
-                      : overallPosition.overallNet < 0
-                        ? colors.dangerSoft
-                        : colors.surfaceElevated,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.overallStatusText,
-                  {
-                    color:
-                      overallPosition.overallNet > 0
-                        ? colors.success
-                        : overallPosition.overallNet < 0
-                          ? colors.danger
-                          : colors.textSecondary,
-                  },
-                ]}
-              >
-                {overallPosition.overallNet > 0
-                  ? '✨ Genel Net Artıdasın'
-                  : overallPosition.overallNet < 0
-                    ? '⚠️ Toplam Borç Fazlası'
-                    : '⚖️ Genel Durum Dengede'}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={[styles.overallColumns, isWide && styles.overallColumnsWide]}>
-          {/* Plus Column */}
-          <View
-            style={[
-              styles.overallColCard,
-              { backgroundColor: colors.successSoft, borderColor: colors.success },
-            ]}
-          >
-            <View style={styles.overallColHeader}>
-              <Text style={[styles.overallColTitle, { color: colors.success }]}>
-                ➕ Artılar (Varlık + Gelir)
-              </Text>
-              <Text style={[styles.overallColTotal, { color: colors.success }]}>
-                +{formatCurrency(overallPosition.totalAssetsAndIncome)}
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={() => setActiveScreen('portfolio')}
-              style={({ pressed }) => [
-                styles.overallItemRow,
-                { backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
-                📈 Toplam Portföy (TEFAS + BIST) →
-              </Text>
-              <Text style={[styles.overallItemVal, { color: colors.success }]}>
-                +{formatWholeTry(overallPosition.portfolioValue)}
-              </Text>
-            </Pressable>
-
-            <View style={[styles.overallItemRow, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
-                💵 {formatMonthLabel(selectedMonth, true)} Gelirleri
-              </Text>
-              <Text style={[styles.overallItemVal, { color: colors.success }]}>
-                +{formatCurrency(overallPosition.monthlyIncomeValue)}
-              </Text>
-            </View>
-
-            {overallPosition.pendingFutureIncomeTotal > 0 && (
-              <View style={[styles.overallItemRow, { backgroundColor: colors.surface }]}>
-                <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
-                  ⏳ Hesaba Henüz Gelmemiş Ödemeler
-                </Text>
-                <Text style={[styles.overallItemVal, { color: colors.success }]}>
-                  +{formatCurrency(overallPosition.pendingFutureIncomeTotal)}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {/* Minus Column */}
-          <View
-            style={[
-              styles.overallColCard,
-              { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
-            ]}
-          >
-            <View style={styles.overallColHeader}>
-              <Text style={[styles.overallColTitle, { color: colors.danger }]}>
-                ➖ Eksiler (Tüm Kalan Borçlar)
-              </Text>
-              <Text style={[styles.overallColTotal, { color: colors.danger }]}>
-                −{formatCurrency(overallPosition.totalAllDebts)}
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={() => setActiveScreen('installments')}
-              style={({ pressed }) => [
-                styles.overallItemRow,
-                { backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
-                🧾 Tüm Kalan Borçlar (Taksit, Kredi &amp; Tekil) →
-              </Text>
-              <Text style={[styles.overallItemVal, { color: colors.danger }]}>
-                −{formatCurrency(overallPosition.remainingInstallmentAndLoanDebt)}
-              </Text>
-            </Pressable>
-
-            {overallPosition.unpaidNonInstallmentThisMonth > 0 && (
-              <View style={[styles.overallItemRow, { backgroundColor: colors.surface }]}>
-                <Text style={[styles.overallItemLabel, { color: colors.textSecondary }]}>
-                  ⏳ Bu Ay Kalan Düzenli Ödemeler
-                </Text>
-                <Text style={[styles.overallItemVal, { color: colors.danger }]}>
-                  −{formatCurrency(overallPosition.unpaidNonInstallmentThisMonth)}
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-      </View>
+      {/* Overall Balance Sheet Card (Always-live, month-independent) */}
+      <LiveOverallBalanceCard
+        variant="full"
+        onOpenHistory={() => setHistoryModalVisible(true)}
+      />
 
       {/* Sliding Multi-Month & Custom Range Cashflow Forecast Panel */}
       <View

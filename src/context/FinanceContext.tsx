@@ -81,6 +81,7 @@ import {
   getMonthlyIncomeSummary,
   getMonthlySummary,
   getMonthProjection,
+  getOtherMonthsPendingIncome,
 } from '../utils/installmentMath';
 import {
   computePortfolioSummary,
@@ -240,6 +241,19 @@ export interface UpdateSubEntryInput {
   applyScope: SubEntryApplyScope;
 }
 
+export interface LiveOverallPosition {
+  referenceMonth: string;
+  portfolioValue: number;
+  currentMonthIncomeValue: number;
+  pendingFutureIncomeTotal: number;
+  pendingFutureIncomeCount: number;
+  totalAssetsAndIncome: number;
+  remainingInstallmentAndLoanDebt: number;
+  unpaidNonInstallmentCurrentMonth: number;
+  totalAllDebts: number;
+  overallNet: number;
+}
+
 interface FinanceContextValue {
   items: PaymentItem[];
   cards: CardAccount[];
@@ -273,6 +287,7 @@ interface FinanceContextValue {
   lastBackupUpdatedAt: string | null;
   monthlySummary: MonthlySummary;
   monthlyIncomeSummary: MonthlyIncomeSummary;
+  liveOverallPosition: LiveOverallPosition;
   tenMonthProjection: MonthProjectionPoint[];
   knownCards: string[];
   setActiveScreen: (screen: ActiveScreen) => void;
@@ -3163,6 +3178,50 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [portfolioHoldings, portfolioLastSyncAt]
   );
 
+  // Always anchored to the real current month, completely independent of `selectedMonth`
+  const liveOverallPosition = useMemo<LiveOverallPosition>(() => {
+    const referenceMonth = getCurrentMonthKey();
+    const currentMonthSummary = getMonthlySummary(items, referenceMonth);
+    const currentMonthIncome = getMonthlyIncomeSummary(
+      incomes,
+      referenceMonth,
+      currentMonthSummary,
+      exchangeRates
+    );
+    const portfolioValue = Math.round(portfolioSummary.totalValue);
+    const currentMonthIncomeValue = currentMonthIncome.totalIncome;
+    const pendingFutureIncome = getOtherMonthsPendingIncome(
+      incomes,
+      referenceMonth,
+      exchangeRates
+    );
+    const totalAssetsAndIncome =
+      portfolioValue + currentMonthIncomeValue + pendingFutureIncome.total;
+
+    const remainingInstallmentAndLoanDebt =
+      currentMonthSummary.overallRemainingInstallmentDebt;
+    const unpaidNonInstallmentCurrentMonth = currentMonthSummary.activeSnapshots
+      .filter((s) => s.item.type === 'recurring' && !s.isPaidInTargetMonth)
+      .reduce((sum, s) => sum + s.amountInTargetMonth, 0);
+
+    const totalAllDebts =
+      remainingInstallmentAndLoanDebt + unpaidNonInstallmentCurrentMonth;
+    const overallNet = totalAssetsAndIncome - totalAllDebts;
+
+    return {
+      referenceMonth,
+      portfolioValue,
+      currentMonthIncomeValue,
+      pendingFutureIncomeTotal: pendingFutureIncome.total,
+      pendingFutureIncomeCount: pendingFutureIncome.count,
+      totalAssetsAndIncome,
+      remainingInstallmentAndLoanDebt,
+      unpaidNonInstallmentCurrentMonth,
+      totalAllDebts,
+      overallNet,
+    };
+  }, [items, incomes, exchangeRates, portfolioSummary.totalValue]);
+
   const knownCards = useMemo(() => {
     const set = new Set<string>();
     cards.forEach((c) => {
@@ -3207,6 +3266,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     lastBackupUpdatedAt,
     monthlySummary,
     monthlyIncomeSummary,
+    liveOverallPosition,
     tenMonthProjection,
     knownCards,
     setActiveScreen,

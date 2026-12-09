@@ -26,8 +26,10 @@ import {
 } from '../utils/installmentMath';
 import { formatPercentChange, formatWholeTry } from '../utils/portfolioApi';
 import { AppFooter } from './AppFooter';
+import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { BankLogo, CardNetworkBadge, resolveCardBranding } from './BankBrandLogos';
 import { CardQuickViewModal } from './CardQuickViewModal';
+import { LiveOverallBalanceCard } from './LiveOverallBalanceCard';
 import { MonthNavigator } from './MonthNavigator';
 
 interface HubScreenProps {
@@ -59,6 +61,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
   const cardPalette = getAccountKindPalette(false, themeMode);
   const [chartOffset, setChartOffset] = useState(0);
   const [quickViewCardId, setQuickViewCardId] = useState<string | null>(null);
+  const [historyModalVisible, setHistoryModalVisible] = useState(false);
 
   const quickViewCard = useMemo(
     () => (quickViewCardId ? cards.find((c) => c.id === quickViewCardId) ?? null : null),
@@ -197,6 +200,12 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
           colors={colors}
         />
       </View>
+
+      {/* Always-live Genel Bilanço (month-independent) */}
+      <LiveOverallBalanceCard
+        variant="compact"
+        onOpenHistory={() => setHistoryModalVisible(true)}
+      />
 
       {/* Hero Financial Summary Card */}
       <View
@@ -881,6 +890,11 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
           setActiveScreen('cards');
         }}
         editLabel="Kartlarım'da Düzenle"
+      />
+
+      <BalanceHistoryModal
+        visible={historyModalVisible}
+        onClose={() => setHistoryModalVisible(false)}
       />
     </>
   );
