@@ -1,0 +1,93 @@
+name: Android Release APK Derlemesi
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build Release Android APK (Rasyo v1.4.0)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu İndir
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 Kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Java 17 Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Bağımlılıkları Yükle
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Ortam Değişkenlerini Hazırla (.env)
+        env:
+          SUPA_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPA_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          API_BASE: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
+        run: |
+          touch .env
+          if [ -n "$SUPA_URL" ]; then
+            echo "EXPO_PUBLIC_SUPABASE_URL=$SUPA_URL" >> .env
+          fi
+          if [ -n "$SUPA_KEY" ]; then
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$SUPA_KEY" >> .env
+          fi
+          if [ -n "$API_BASE" ]; then
+            echo "EXPO_PUBLIC_API_BASE_URL=$API_BASE" >> .env
+          else
+            echo "EXPO_PUBLIC_API_BASE_URL=https://rasyo-by-ge.vercel.app" >> .env
+          fi
+
+      - name: Expo Android Prebuild (CNG)
+        run: npx expo prebuild --platform android --clean
+
+      - name: Gradle Release APK Derle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: APK Dosyasını Hazırla
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "app-release.apk bulunamadi!"
+            exit 1
+          fi
+          cp "$APK_PATH" Rasyo-v1.4.0.apk
+          ls -lh Rasyo-v1.4.0.apk
+
+      - name: APK Artifact Yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rasyo-v1.4.0-android-apk
+          path: Rasyo-v1.4.0.apk
+          retention-days: 30
+
+      - name: GitHub Release (v1.4.0) Yayınla
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.4.0 >/dev/null 2>&1; then
+            gh release upload v1.4.0 Rasyo-v1.4.0.apk --clobber
+          else
+            gh release create v1.4.0 Rasyo-v1.4.0.apk \
+              --title "Rasyo v1.4.0" \
+              --notes "Ay bağımsız anlık Genel Bilanço, Genel Özet entegrasyonu ve çift sayım düzeltmesi."
+          fi
