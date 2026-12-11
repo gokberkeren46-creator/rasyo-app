@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Release Android APK (Rasyo v1.4.0)
+    name: Build Release Android APK (Rasyo v1.4.0a)
     runs-on: ubuntu-latest
 
     steps:
@@ -70,24 +70,24 @@ jobs:
             echo "app-release.apk bulunamadi!"
             exit 1
           fi
-          cp "$APK_PATH" Rasyo-v1.4.0.apk
-          ls -lh Rasyo-v1.4.0.apk
+          cp "$APK_PATH" Rasyo-v1.4.0a.apk
+          ls -lh Rasyo-v1.4.0a.apk
 
       - name: APK Artifact Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Rasyo-v1.4.0-android-apk
-          path: Rasyo-v1.4.0.apk
+          name: Rasyo-v1.4.0a-android-apk
+          path: Rasyo-v1.4.0a.apk
           retention-days: 30
 
-      - name: GitHub Release (v1.4.0) Yayınla
+      - name: GitHub Release (v1.4.0a) Yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.4.0 >/dev/null 2>&1; then
-            gh release upload v1.4.0 Rasyo-v1.4.0.apk --clobber
+          if gh release view v1.4.0a >/dev/null 2>&1; then
+            gh release upload v1.4.0a Rasyo-v1.4.0a.apk --clobber
           else
-            gh release create v1.4.0 Rasyo-v1.4.0.apk \
-              --title "Rasyo v1.4.0" \
-              --notes "Ay bağımsız anlık Genel Bilanço, Genel Özet entegrasyonu ve çift sayım düzeltmesi."
+            gh release create v1.4.0a Rasyo-v1.4.0a.apk \
+              --title "Rasyo v1.4.0a" \
+              --notes "Ay bağımsız anlık Genel Bilanço, Genel Özet entegrasyonu ve günlük snapshot eşitleme düzeltmesi."
           fi
