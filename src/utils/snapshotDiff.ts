@@ -16,7 +16,10 @@ import {
 import {
   addMonths,
   diffMonths,
+  getCurrentMonthKey,
   getIncomeMonthSnapshot,
+  getMonthlyIncomeSummary,
+  getMonthlySummary,
   getOtherMonthsPendingIncome,
 } from './installmentMath';
 
@@ -105,37 +108,57 @@ function computeItemRemainingDebt(item: PaymentItem, selectedMonth: string): num
 }
 
 export function buildCurrentDailySnapshot(params: {
-  selectedMonth: string;
+  selectedMonth?: string;
   items: PaymentItem[];
   incomes: IncomeItem[];
   portfolioHoldings: PortfolioHolding[];
   portfolioSummary: PortfolioSummary;
-  monthlySummary: MonthlySummary;
-  monthlyIncomeSummary: MonthlyIncomeSummary;
+  monthlySummary?: MonthlySummary;
+  monthlyIncomeSummary?: MonthlyIncomeSummary;
   exchangeRates: ExchangeRatesState;
   source?: 'manual' | 'cron';
 }): DailyBalanceSnapshot {
   const {
-    selectedMonth,
     items,
     incomes,
     portfolioHoldings,
     portfolioSummary,
-    monthlySummary,
-    monthlyIncomeSummary,
     exchangeRates,
     source = 'manual',
   } = params;
 
+  // Always anchor daily snapshot to the real current month (independent of UI selectedMonth)
+  const referenceMonth = getCurrentMonthKey();
+  const currentMonthSummary = getMonthlySummary(items, referenceMonth);
+  const currentMonthIncome = getMonthlyIncomeSummary(
+    incomes,
+    referenceMonth,
+    currentMonthSummary,
+    exchangeRates
+  );
+
   const portfolioValue = Math.round(portfolioSummary.totalValue);
-  const monthlyIncomeValue = round2(monthlyIncomeSummary.totalIncome);
-  const pendingFuture = getOtherMonthsPendingIncome(incomes, selectedMonth, exchangeRates);
-  const pendingFutureIncome = round2(pendingFuture.total);
+  // monthlyIncomeValue stores current cash balance (`mevcut_bakiye`)
+  const monthlyIncomeValue = round2(
+    currentMonthIncome.activeSnapshots
+      .filter((s) => s.item.category === 'mevcut_bakiye')
+      .reduce((sum, s) => sum + s.amountInTargetMonth, 0)
+  );
+  // pendingFutureIncome stores ALL unreceived incomes/receivables (current month + other months)
+  const pendingCurrentMonth = currentMonthIncome.activeSnapshots
+    .filter((s) => s.item.category !== 'mevcut_bakiye' && !s.isReceivedInTargetMonth)
+    .reduce((sum, s) => sum + s.amountInTargetMonth, 0);
+  const pendingOtherMonths = getOtherMonthsPendingIncome(
+    incomes,
+    referenceMonth,
+    exchangeRates
+  );
+  const pendingFutureIncome = round2(pendingCurrentMonth + pendingOtherMonths.total);
   const totalAssetsAndIncome = round2(portfolioValue + monthlyIncomeValue + pendingFutureIncome);
 
-  const remainingDebt = round2(monthlySummary.overallRemainingInstallmentDebt);
+  const remainingDebt = round2(currentMonthSummary.overallRemainingInstallmentDebt);
   const unpaidRecurringThisMonth = round2(
-    monthlySummary.activeSnapshots
+    currentMonthSummary.activeSnapshots
       .filter((s) => s.item.type === 'recurring' && !s.isPaidInTargetMonth)
       .reduce((sum, s) => sum + s.amountInTargetMonth, 0)
   );
@@ -144,7 +167,7 @@ export function buildCurrentDailySnapshot(params: {
 
   const debts: SnapshotDebtItem[] = [];
   for (const item of items) {
-    const rem = computeItemRemainingDebt(item, selectedMonth);
+    const rem = computeItemRemainingDebt(item, referenceMonth);
     if (rem > 0) {
       debts.push({
         id: item.id,
@@ -161,17 +184,25 @@ export function buildCurrentDailySnapshot(params: {
 
   const incomeDetails: SnapshotIncomeItem[] = [];
   for (const inc of incomes) {
-    const cur = getIncomeMonthSnapshot(inc, selectedMonth, exchangeRates);
-    const otherPending = getOtherMonthsPendingIncome([inc], selectedMonth, exchangeRates).total;
-    if ((cur.isActiveInTargetMonth && cur.amountInTargetMonth > 0) || otherPending > 0) {
+    const cur = getIncomeMonthSnapshot(inc, referenceMonth, exchangeRates);
+    const otherPending = getOtherMonthsPendingIncome([inc], referenceMonth, exchangeRates).total;
+    const isCash = inc.category === 'mevcut_bakiye';
+    const curCashAmt = isCash && cur.isActiveInTargetMonth ? cur.amountInTargetMonth : 0;
+    const curPendingAmt =
+      !isCash && cur.isActiveInTargetMonth && !cur.isReceivedInTargetMonth
+        ? cur.amountInTargetMonth
+        : 0;
+    const totalPendingForItem = round2(curPendingAmt + otherPending);
+
+    if (curCashAmt > 0 || totalPendingForItem > 0) {
       incomeDetails.push({
         id: inc.id,
         title: inc.title,
         category: inc.category,
         frequency: inc.frequency,
-        amountTry: round2(cur.amountInTargetMonth),
-        pendingFutureTry: round2(otherPending),
-        isReceived: cur.isReceivedInTargetMonth,
+        amountTry: round2(curCashAmt),
+        pendingFutureTry: totalPendingForItem,
+        isReceived: isCash,
       });
     }
   }
@@ -190,7 +221,7 @@ export function buildCurrentDailySnapshot(params: {
     snapshotDate: getIstanbulTodayDateKey(),
     takenAt: new Date().toISOString(),
     source,
-    monthKey: selectedMonth,
+    monthKey: referenceMonth,
     overallNet,
     totalAssetsAndIncome,
     portfolioValue,

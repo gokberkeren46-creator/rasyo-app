@@ -242,19 +242,22 @@ module.exports = async function handler(req, res) {
       });
       const portfolioValue = Math.round(portfolioTotal);
 
-      // 2. Incomes (selected month + other months pending)
-      let monthlyIncomeValue = 0;
-      let pendingFutureIncome = 0;
+      // 2. Incomes: only current cash balance (`mevcut_bakiye`) + UNRECEIVED pending incomes/receivables
+      let monthlyIncomeValue = 0; // stores current cash balance (`mevcut_bakiye`)
+      let pendingFutureIncome = 0; // stores ALL unreceived incomes/receivables (current + other months)
       const detailIncomes = [];
 
       for (const inc of userIncomes) {
         const cur = getIncomeAmountInMonth(inc, monthKey, rates);
-        if (cur.active && cur.amountTry > 0) {
-          monthlyIncomeValue += cur.amountTry;
-        }
+        const isCash = inc.category === 'mevcut_bakiye';
+        const curCashAmt = isCash && cur.active && cur.amountTry > 0 ? cur.amountTry : 0;
+        const curPendingAmt =
+          !isCash && cur.active && cur.amountTry > 0 && !cur.isReceived ? cur.amountTry : 0;
+
+        monthlyIncomeValue += curCashAmt;
 
         let otherPending = 0;
-        if (inc.category !== 'mevcut_bakiye') {
+        if (!isCash) {
           const candidates = new Set();
           if (inc.monthly_amounts && typeof inc.monthly_amounts === 'object') {
             Object.keys(inc.monthly_amounts).forEach((k) => candidates.add(k));
@@ -277,17 +280,18 @@ module.exports = async function handler(req, res) {
             }
           }
         }
-        pendingFutureIncome += otherPending;
+        const totalPendingForItem = round2(curPendingAmt + otherPending);
+        pendingFutureIncome += totalPendingForItem;
 
-        if ((cur.active && cur.amountTry > 0) || otherPending > 0) {
+        if (curCashAmt > 0 || totalPendingForItem > 0) {
           detailIncomes.push({
             id: inc.id,
             title: inc.title,
             category: inc.category,
             frequency: inc.frequency || 'recurring',
-            amountTry: round2(cur.amountTry),
-            pendingFutureTry: round2(otherPending),
-            isReceived: cur.isReceived,
+            amountTry: round2(curCashAmt),
+            pendingFutureTry: totalPendingForItem,
+            isReceived: isCash,
           });
         }
       }
