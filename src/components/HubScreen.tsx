@@ -26,6 +26,7 @@ import {
 } from '../utils/installmentMath';
 import { formatPercentChange, formatWholeTry } from '../utils/portfolioApi';
 import { AppFooter } from './AppFooter';
+import { AnimatedNumber } from './AnimatedNumber';
 import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { BankLogo, CardNetworkBadge, resolveCardBranding } from './BankBrandLogos';
 import { CardQuickViewModal } from './CardQuickViewModal';
@@ -186,7 +187,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
       <View style={styles.topRow}>
         <View style={styles.topTitleWrap}>
           <Text style={[styles.pageTitle, { color: colors.text }]}>
-            📊 Genel Özet Ekranı
+            Genel Özet
           </Text>
           <Text style={[styles.pageSubtitle, { color: colors.textMuted }]}>
             {formatMonthLabel(selectedMonth)} ödeme yükün, gelir dengen, portföyün ve alışverişe en uygun kartların
@@ -221,19 +222,19 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
         <View style={[styles.heroTop, isMedium && styles.heroTopWide]}>
           <View style={styles.heroLeft}>
             <View style={styles.heroBadgeRow}>
-              <View style={[styles.heroTag, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.heroTagText, { color: colors.primary }]}>
-                  🗓️ {formatMonthLabel(selectedMonth)} Yükü
-                </Text>
-              </View>
+              <Text style={[styles.heroTagText, { color: colors.text }]}>
+                {formatMonthLabel(selectedMonth)} Ödeme Yükü
+              </Text>
               <Text style={[styles.heroCountText, { color: colors.textMuted }]}>
-                {monthlySummary.paidCount}/{monthlySummary.activeCount} ödeme tamamlandı
+                · {monthlySummary.paidCount}/{monthlySummary.activeCount} ödeme tamamlandı
               </Text>
             </View>
 
-            <Text style={[styles.heroMainAmount, { color: colors.text }]}>
-              {formatCurrency(monthlySummary.totalDue)}
-            </Text>
+            <AnimatedNumber
+              value={monthlySummary.totalDue}
+              formatter={(v) => formatCurrency(v)}
+              style={[styles.heroMainAmount, { color: colors.text }]}
+            />
 
             <View style={styles.progressTrackWrap}>
               <View
