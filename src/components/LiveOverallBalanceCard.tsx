@@ -4,6 +4,8 @@ import { useFinance } from '../context/FinanceContext';
 import { getThemeColors } from '../theme/colors';
 import { formatCurrency, formatMonthLabel } from '../utils/installmentMath';
 import { formatWholeTry } from '../utils/portfolioApi';
+import { AnimatedNumber } from './AnimatedNumber';
+import { NavIcon } from './NavIcons';
 
 interface LiveOverallBalanceCardProps {
   variant?: 'compact' | 'full';
@@ -11,19 +13,17 @@ interface LiveOverallBalanceCardProps {
 }
 
 /**
- * Live Genel Bilanço card — always anchored to the real current month & all-time
- * assets/debts via `useFinance().liveOverallPosition`, completely invariant when
- * the user navigates across months.
- *
- * Assets = Portfolio (TEFAS + BIST) + Current Cash Balance (`mevcut_bakiye`)
- *        + Unreceived pending incomes/receivables (current + other months).
+ * Swiss editorial Genel Bilanço card — always anchored to the real current month
+ * via `useFinance().liveOverallPosition`, invariant when switching months.
+ * Uses `AnimatedNumber` (ola) for smooth tabular-nums transitions, 1px hairline
+ * dividers instead of nested card cages, and zero decorative capsule clutter.
  */
 export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
   variant = 'full',
   onOpenHistory,
 }) => {
   const { width } = useWindowDimensions();
-  const isWide = width >= 900;
+  const isWide = width >= 860;
   const { themeMode, liveOverallPosition, setActiveScreen } = useFinance();
   const colors = getThemeColors(themeMode);
 
@@ -34,443 +34,392 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
     : isNegative
       ? colors.danger
       : colors.text;
-  const statusBg = isPositive
-    ? colors.successSoft
-    : isNegative
-      ? colors.dangerSoft
-      : colors.surfaceElevated;
-  const statusLabel = isPositive
-    ? '✨ Genel Net Artıdasın'
-    : isNegative
-      ? '⚠️ Toplam Borç Fazlası'
-      : '⚖️ Genel Durum Dengede';
 
-  const formattedNet = isPositive
-    ? `+${formatCurrency(liveOverallPosition.overallNet)}`
-    : formatCurrency(liveOverallPosition.overallNet);
+  const statusLabel = isPositive
+    ? 'Net artıda'
+    : isNegative
+      ? 'Toplam borç fazlası'
+      : 'Genel durum dengede';
+
+  const formatSignedNet = (val: number) =>
+    val > 0 ? `+${formatCurrency(val)}` : formatCurrency(val);
 
   const refMonthShort = formatMonthLabel(liveOverallPosition.referenceMonth, true);
-
-  if (variant === 'compact') {
-    return (
-      <View
-        style={[
-          styles.cardBase,
-          styles.compactContent,
-          { backgroundColor: colors.surface, borderColor: colors.borderStrong },
-        ]}
-      >
-        <View style={styles.compactTopRow}>
-          <View style={styles.pillRow}>
-            <View style={[styles.eyebrowPill, { backgroundColor: colors.primarySoft }]}>
-              <Text style={[styles.eyebrowText, { color: colors.primary }]}>
-                🌐 GENEL BİLANÇO • ANLIK
-              </Text>
-            </View>
-            <Pressable
-              onPress={onOpenHistory}
-              style={({ pressed }) => [
-                styles.eyebrowPill,
-                {
-                  backgroundColor: colors.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: colors.borderStrong,
-                  opacity: pressed ? 0.8 : 1,
-                },
-              ]}
-            >
-              <Text style={[styles.eyebrowText, { color: colors.text }]}>
-                🕒 Geçmiş &amp; Değişimler
-              </Text>
-            </Pressable>
-          </View>
-
-          <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-            <Text style={[styles.statusText, { color: netColor }]}>{statusLabel}</Text>
-          </View>
-        </View>
-
-        <View style={styles.compactMainRow}>
-          <View style={styles.compactTitleWrap}>
-            <Text style={[styles.compactTitle, { color: colors.text }]}>
-              🏛️ Genel Finansal Durum
-            </Text>
-            <Text style={[styles.compactSub, { color: colors.textMuted }]}>
-              Ay seçiminden bağımsız anlık son durum: Portföy + mevcut nakit + bekleyen alacaklar ve
-              tüm kalan borçlar
-            </Text>
-          </View>
-          <Text style={[styles.compactNetAmount, { color: netColor }]}>{formattedNet}</Text>
-        </View>
-
-        <View style={styles.compactSplitRow}>
-          <Pressable
-            onPress={() => setActiveScreen('incomes')}
-            style={({ pressed }) => [
-              styles.compactStatPill,
-              {
-                backgroundColor: colors.successSoft,
-                borderColor: colors.success,
-                opacity: pressed ? 0.82 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.compactStatLabel, { color: colors.success }]}>
-              ➕ Artılar (Varlık + Alacak)
-            </Text>
-            <Text style={[styles.compactStatVal, { color: colors.success }]}>
-              +{formatCurrency(liveOverallPosition.totalAssetsAndIncome)}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveScreen('installments')}
-            style={({ pressed }) => [
-              styles.compactStatPill,
-              {
-                backgroundColor: colors.dangerSoft,
-                borderColor: colors.danger,
-                opacity: pressed ? 0.82 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.compactStatLabel, { color: colors.danger }]}>
-              ➖ Eksiler (Tüm Kalan Borçlar)
-            </Text>
-            <Text style={[styles.compactStatVal, { color: colors.danger }]}>
-              −{formatCurrency(liveOverallPosition.totalAllDebts)}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
 
   return (
     <View
       style={[
-        styles.cardBase,
-        styles.fullContent,
-        { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+        styles.sheet,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+        },
       ]}
     >
-      <View style={styles.fullTopRow}>
-        <View style={styles.fullHeadlineBlock}>
-          <View style={styles.pillRow}>
-            <View style={[styles.eyebrowPill, { backgroundColor: colors.primarySoft }]}>
-              <Text style={[styles.eyebrowText, { color: colors.primary }]}>
-                🌐 GENEL BİLANÇO • ANLIK
-              </Text>
-            </View>
+      {/* Header Row */}
+      <View style={styles.headerRow}>
+        <View style={styles.titleBlock}>
+          <Text style={[styles.heading, { color: colors.text }]}>
+            Genel finansal durum
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+            Ay seçiminden bağımsız anlık net pozisyon: portföy, mevcut nakit, bekleyen alacaklar ve
+            tüm kalan borçlar.
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={onOpenHistory}
+          style={({ pressed }) => [
+            styles.historyBtn,
+            {
+              backgroundColor: pressed ? colors.surfaceElevated : 'transparent',
+              borderColor: colors.borderStrong,
+            },
+          ]}
+        >
+          <NavIcon name="history" size={15} color={colors.textSecondary} />
+          <Text style={[styles.historyBtnText, { color: colors.text }]}>
+            Geçmiş ve değişimler
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Primary Net Figure */}
+      <View style={[styles.netBand, { borderTopColor: colors.border }]}>
+        <View style={styles.netLeft}>
+          <AnimatedNumber
+            value={liveOverallPosition.overallNet}
+            formatter={formatSignedNet}
+            style={[
+              variant === 'compact' ? styles.netValueCompact : styles.netValueFull,
+              { color: netColor },
+            ]}
+          />
+          <Text style={[styles.netStatus, { color: netColor }]}>{statusLabel}</Text>
+        </View>
+
+        {variant === 'compact' && (
+          <View style={styles.compactTotals}>
             <Pressable
-              onPress={onOpenHistory}
+              onPress={() => setActiveScreen('incomes')}
               style={({ pressed }) => [
-                styles.eyebrowPill,
+                styles.compactMetric,
                 {
-                  backgroundColor: colors.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: colors.borderStrong,
-                  opacity: pressed ? 0.8 : 1,
+                  borderLeftColor: colors.border,
+                  opacity: pressed ? 0.72 : 1,
                 },
               ]}
             >
-              <Text style={[styles.eyebrowText, { color: colors.text }]}>
-                🕒 Geçmiş &amp; Değişimler
+              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
+                Artılar (varlık ve alacak)
               </Text>
+              <AnimatedNumber
+                value={liveOverallPosition.totalAssetsAndIncome}
+                formatter={(v) => `+${formatCurrency(v)}`}
+                style={[styles.metricValue, { color: colors.success }]}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveScreen('installments')}
+              style={({ pressed }) => [
+                styles.compactMetric,
+                {
+                  borderLeftColor: colors.border,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
+                Eksiler (tüm kalan borçlar)
+              </Text>
+              <AnimatedNumber
+                value={liveOverallPosition.totalAllDebts}
+                formatter={(v) => `−${formatCurrency(v)}`}
+                style={[styles.metricValue, { color: colors.danger }]}
+              />
             </Pressable>
           </View>
-          <Text style={[styles.fullTitle, { color: colors.text }]}>
-            🏛️ Genel Finansal Durum (Tüm Varlıklar &amp; Borçlar)
-          </Text>
-          <Text style={[styles.fullSubtitle, { color: colors.textMuted }]}>
-            Ay seçiminden bağımsız anlık son durum: Portföy + mevcut nakit + henüz gelmemiş
-            alacakların ile tüm kalan taksit, kredi ve ödemelerinin toplam net sonucu
-          </Text>
-        </View>
-
-        <View style={styles.fullNetRight}>
-          <Text style={[styles.fullNetAmount, { color: netColor }]}>{formattedNet}</Text>
-          <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-            <Text style={[styles.statusText, { color: netColor }]}>{statusLabel}</Text>
-          </View>
-        </View>
+        )}
       </View>
 
-      <View style={[styles.columns, isWide && styles.columnsWide]}>
-        {/* Plus Column */}
+      {/* Full Breakdown Table (1px Swiss hairline layout, zero nested card cages) */}
+      {variant === 'full' && (
         <View
           style={[
-            styles.colCard,
-            { backgroundColor: colors.successSoft, borderColor: colors.success },
+            styles.breakdownGrid,
+            isWide && styles.breakdownGridWide,
+            { borderTopColor: colors.border },
           ]}
         >
-          <View style={styles.colHeader}>
-            <Text style={[styles.colTitle, { color: colors.success }]}>
-              ➕ Artılar (Varlık + Alacak)
-            </Text>
-            <Text style={[styles.colTotal, { color: colors.success }]}>
-              +{formatCurrency(liveOverallPosition.totalAssetsAndIncome)}
-            </Text>
-          </View>
-
-          <Pressable
-            onPress={() => setActiveScreen('portfolio')}
-            style={({ pressed }) => [
-              styles.itemRow,
-              { backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 },
+          {/* Assets & Pending Receivables */}
+          <View
+            style={[
+              styles.breakdownCol,
+              isWide && { borderRightWidth: 1, borderRightColor: colors.border, paddingRight: 20 },
             ]}
           >
-            <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-              📈 Toplam Portföy (TEFAS + BIST) →
-            </Text>
-            <Text style={[styles.itemValue, { color: colors.success }]}>
-              +{formatWholeTry(liveOverallPosition.portfolioValue)}
-            </Text>
-          </Pressable>
-
-          {liveOverallPosition.currentCashBalance > 0 && (
-            <View style={[styles.itemRow, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-                💰 Mevcut Bakiye (Nakit)
+            <View style={styles.colHeaderRow}>
+              <Text style={[styles.colHeading, { color: colors.text }]}>
+                Artılar (varlık ve alacak)
               </Text>
-              <Text style={[styles.itemValue, { color: colors.success }]}>
-                +{formatCurrency(liveOverallPosition.currentCashBalance)}
-              </Text>
+              <AnimatedNumber
+                value={liveOverallPosition.totalAssetsAndIncome}
+                formatter={(v) => `+${formatCurrency(v)}`}
+                style={[styles.colTotal, { color: colors.success }]}
+              />
             </View>
-          )}
 
-          {liveOverallPosition.totalPendingIncome > 0 && (
-            <View style={[styles.itemRow, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-                ⏳ Henüz Gelmemiş Gelir &amp; Alacaklar
-              </Text>
-              <Text style={[styles.itemValue, { color: colors.success }]}>
-                +{formatCurrency(liveOverallPosition.totalPendingIncome)}
-              </Text>
-            </View>
-          )}
-        </View>
+            <Pressable
+              onPress={() => setActiveScreen('portfolio')}
+              style={({ pressed }) => [
+                styles.lineItem,
+                {
+                  borderTopColor: colors.border,
+                  backgroundColor: pressed ? colors.surfaceElevated : 'transparent',
+                },
+              ]}
+            >
+              <View style={styles.lineLeft}>
+                <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
+                  Toplam portföy (TEFAS + BIST)
+                </Text>
+                <NavIcon name="arrowRight" size={14} color={colors.textMuted} />
+              </View>
+              <AnimatedNumber
+                value={liveOverallPosition.portfolioValue}
+                formatter={(v) => `+${formatWholeTry(Math.round(v))}`}
+                style={[styles.lineAmount, { color: colors.success }]}
+              />
+            </Pressable>
 
-        {/* Minus Column */}
-        <View
-          style={[
-            styles.colCard,
-            { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
-          ]}
-        >
-          <View style={styles.colHeader}>
-            <Text style={[styles.colTitle, { color: colors.danger }]}>
-              ➖ Eksiler (Tüm Kalan Borçlar)
-            </Text>
-            <Text style={[styles.colTotal, { color: colors.danger }]}>
-              −{formatCurrency(liveOverallPosition.totalAllDebts)}
-            </Text>
+            {liveOverallPosition.currentCashBalance > 0 && (
+              <View style={[styles.lineItem, { borderTopColor: colors.border }]}>
+                <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
+                  Mevcut bakiye (nakit)
+                </Text>
+                <AnimatedNumber
+                  value={liveOverallPosition.currentCashBalance}
+                  formatter={(v) => `+${formatCurrency(v)}`}
+                  style={[styles.lineAmount, { color: colors.success }]}
+                />
+              </View>
+            )}
+
+            {liveOverallPosition.totalPendingIncome > 0 && (
+              <View style={[styles.lineItem, { borderTopColor: colors.border }]}>
+                <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
+                  Henüz gelmemiş gelir ve alacaklar
+                </Text>
+                <AnimatedNumber
+                  value={liveOverallPosition.totalPendingIncome}
+                  formatter={(v) => `+${formatCurrency(v)}`}
+                  style={[styles.lineAmount, { color: colors.success }]}
+                />
+              </View>
+            )}
           </View>
 
-          <Pressable
-            onPress={() => setActiveScreen('installments')}
-            style={({ pressed }) => [
-              styles.itemRow,
-              { backgroundColor: colors.surface, opacity: pressed ? 0.8 : 1 },
+          {/* Remaining Debts */}
+          <View
+            style={[
+              styles.breakdownCol,
+              isWide && { paddingLeft: 20 },
+              !isWide && { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 16 },
             ]}
           >
-            <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-              🧾 Tüm Kalan Borçlar (Taksit, Kredi &amp; Tekil) →
-            </Text>
-            <Text style={[styles.itemValue, { color: colors.danger }]}>
-              −{formatCurrency(liveOverallPosition.remainingInstallmentAndLoanDebt)}
-            </Text>
-          </Pressable>
-
-          {liveOverallPosition.unpaidNonInstallmentCurrentMonth > 0 && (
-            <View style={[styles.itemRow, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.itemLabel, { color: colors.textSecondary }]}>
-                🔄 {refMonthShort} Ödenmemiş Sabit Ödemeler
+            <View style={styles.colHeaderRow}>
+              <Text style={[styles.colHeading, { color: colors.text }]}>
+                Eksiler (tüm kalan borçlar)
               </Text>
-              <Text style={[styles.itemValue, { color: colors.danger }]}>
-                −{formatCurrency(liveOverallPosition.unpaidNonInstallmentCurrentMonth)}
-              </Text>
+              <AnimatedNumber
+                value={liveOverallPosition.totalAllDebts}
+                formatter={(v) => `−${formatCurrency(v)}`}
+                style={[styles.colTotal, { color: colors.danger }]}
+              />
             </View>
-          )}
+
+            <Pressable
+              onPress={() => setActiveScreen('installments')}
+              style={({ pressed }) => [
+                styles.lineItem,
+                {
+                  borderTopColor: colors.border,
+                  backgroundColor: pressed ? colors.surfaceElevated : 'transparent',
+                },
+              ]}
+            >
+              <View style={styles.lineLeft}>
+                <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
+                  Tüm kalan borçlar (taksit, kredi ve tekil)
+                </Text>
+                <NavIcon name="arrowRight" size={14} color={colors.textMuted} />
+              </View>
+              <AnimatedNumber
+                value={liveOverallPosition.remainingInstallmentAndLoanDebt}
+                formatter={(v) => `−${formatCurrency(v)}`}
+                style={[styles.lineAmount, { color: colors.danger }]}
+              />
+            </Pressable>
+
+            {liveOverallPosition.unpaidNonInstallmentCurrentMonth > 0 && (
+              <View style={[styles.lineItem, { borderTopColor: colors.border }]}>
+                <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
+                  {refMonthShort} ödenmemiş sabit ödemeler
+                </Text>
+                <AnimatedNumber
+                  value={liveOverallPosition.unpaidNonInstallmentCurrentMonth}
+                  formatter={(v) => `−${formatCurrency(v)}`}
+                  style={[styles.lineAmount, { color: colors.danger }]}
+                />
+              </View>
+            )}
+          </View>
         </View>
-      </View>
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  cardBase: {
+  sheet: {
     width: '100%',
     borderWidth: 1,
-    borderRadius: 20,
-  },
-  compactContent: {
-    padding: 18,
-    gap: 14,
-  },
-  compactTopRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  compactMainRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-  },
-  compactTitleWrap: {
-    flex: 1,
-    minWidth: 190,
-    gap: 3,
-  },
-  compactTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  compactSub: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  compactNetAmount: {
-    fontSize: 26,
-    fontWeight: '900',
-    letterSpacing: -0.6,
-    fontVariant: ['tabular-nums'],
-  },
-  compactSplitRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  compactStatPill: {
-    flex: 1,
-    minWidth: 145,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 3,
-  },
-  compactStatLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  compactStatVal: {
-    fontSize: 15,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  fullContent: {
-    padding: 20,
+    borderRadius: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 20,
     gap: 16,
   },
-  fullTopRow: {
+  headerRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: 12,
   },
-  fullHeadlineBlock: {
+  titleBlock: {
     flex: 1,
     minWidth: 220,
-    gap: 6,
+    gap: 4,
   },
-  pillRow: {
+  heading: {
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.35,
+  },
+  subtitle: {
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  historyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  historyBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  netBand: {
+    borderTopWidth: 1,
+    paddingTop: 16,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-  },
-  eyebrowPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  eyebrowText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  fullTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  fullSubtitle: {
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  fullNetRight: {
+    justifyContent: 'space-between',
     alignItems: 'flex-end',
+    gap: 16,
+  },
+  netLeft: {
+    gap: 4,
+  },
+  netValueCompact: {
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.9,
+  },
+  netValueFull: {
+    fontSize: 36,
+    fontWeight: '800',
+    letterSpacing: -1.0,
+  },
+  netStatus: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  compactTotals: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 20,
+  },
+  compactMetric: {
+    borderLeftWidth: 1,
+    paddingLeft: 16,
+    gap: 3,
+  },
+  metricLabel: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  metricValue: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  breakdownGrid: {
+    borderTopWidth: 1,
+    paddingTop: 16,
+    gap: 16,
+  },
+  breakdownGridWide: {
+    flexDirection: 'row',
+    gap: 0,
+  },
+  breakdownCol: {
+    flex: 1,
     gap: 6,
   },
-  fullNetAmount: {
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.7,
-    fontVariant: ['tabular-nums'],
-  },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  statusText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-  },
-  columns: {
-    gap: 12,
-  },
-  columnsWide: {
-    flexDirection: 'row',
-  },
-  colCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    gap: 8,
-  },
-  colHeader: {
+  colHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 8,
-    marginBottom: 2,
+    paddingBottom: 6,
   },
-  colTitle: {
-    fontSize: 13,
-    fontWeight: '800',
+  colHeading: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   colTotal: {
-    fontSize: 14,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
+    fontSize: 15,
+    fontWeight: '700',
   },
-  itemRow: {
+  lineItem: {
+    borderTopWidth: 1,
+    paddingVertical: 11,
+    paddingHorizontal: 4,
+    borderRadius: 6,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
+    gap: 10,
   },
-  itemLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
+  lineLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     flexShrink: 1,
   },
-  itemValue: {
+  lineLabel: {
     fontSize: 13.5,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+    fontWeight: '500',
+    flexShrink: 1,
+  },
+  lineAmount: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

@@ -1,0 +1,93 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, StyleProp, Text, TextStyle } from 'react-native';
+import Ola from 'ola';
+
+interface AnimatedNumberProps {
+  value: number;
+  formatter: (val: number) => string;
+  durationMs?: number;
+  style?: StyleProp<TextStyle>;
+  numberOfLines?: number;
+}
+
+function isAnimationEnabledOnWeb(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Smooth numeric interpolation powered by `ola` on Web, honoring
+ * `prefers-reduced-motion`, with instant fallback on native.
+ */
+export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
+  value,
+  formatter,
+  durationMs = 340,
+  style,
+  numberOfLines,
+}) => {
+  const safeTarget = Number.isFinite(value) ? value : 0;
+  const canAnimate = isAnimationEnabledOnWeb();
+  const [displayValue, setDisplayValue] = useState<number>(safeTarget);
+  const olaRef = useRef<ReturnType<typeof Ola> | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!canAnimate) return;
+
+    if (!olaRef.current) {
+      olaRef.current = Ola(safeTarget, durationMs);
+      return;
+    }
+
+    const pos = olaRef.current;
+    pos.value = safeTarget;
+
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+
+    const startTime = performance.now();
+    const tick = () => {
+      const current = pos.value;
+      const done =
+        Math.abs(current - safeTarget) < 0.05 ||
+        performance.now() - startTime > durationMs + 140;
+
+      if (done) {
+        setDisplayValue(safeTarget);
+        rafRef.current = null;
+        return;
+      }
+
+      setDisplayValue(current);
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [canAnimate, safeTarget, durationMs]);
+
+  const renderedValue = canAnimate ? displayValue : safeTarget;
+
+  return (
+    <Text
+      numberOfLines={numberOfLines}
+      style={[{ fontVariant: ['tabular-nums'] }, style]}
+    >
+      {formatter(renderedValue)}
+    </Text>
+  );
+};

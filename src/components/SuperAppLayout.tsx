@@ -14,6 +14,8 @@ import { APP_VERSION } from '../constants/appVersion';
 import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import { ActiveScreen } from '../types/finance';
+import { NavIcon, NavIconName } from './NavIcons';
+import { WebMotionBox } from './WebMotionBox';
 
 const logoLightSource = require('../../assets/logo-light.png');
 const logoDarkSource = require('../../assets/logo-dark.png');
@@ -120,20 +122,20 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
       ? 10
       : Math.max(insets.bottom, Platform.OS === 'ios' ? 16 : 10) + 6;
 
-  const navItems: { key: ActiveScreen; icon: string; label: string; badge?: number }[] = [
-    { key: 'hub', icon: '🏠', label: 'Genel Özet Ekranı' },
+  const navItems: { key: ActiveScreen; icon: NavIconName; label: string; badge?: number }[] = [
+    { key: 'hub', icon: 'overview', label: 'Genel özet' },
     {
       key: 'installments',
-      icon: '💳',
-      label: 'Taksit & Ödemeler',
+      icon: 'installments',
+      label: 'Taksit ve ödemeler',
       badge: monthlySummary.unpaidCount > 0 ? monthlySummary.unpaidCount : undefined,
     },
-    { key: 'cards', icon: '🏦', label: 'Kartlarım & Kredilerim' },
-    { key: 'incomes', icon: '💰', label: 'Gelirler & Net Denge' },
+    { key: 'cards', icon: 'cards', label: 'Kartlar ve krediler' },
+    { key: 'incomes', icon: 'incomes', label: 'Gelir ve denge' },
     {
       key: 'portfolio',
-      icon: '📈',
-      label: 'Portföy & Yatırımlar',
+      icon: 'portfolio',
+      label: 'Portföy',
       badge: portfolioSummary.holdingsCount > 0 ? portfolioSummary.holdingsCount : undefined,
     },
   ];
@@ -186,10 +188,19 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             onPress={onOpenAddModal}
             style={({ pressed }) => [
               styles.primaryCta,
-              { backgroundColor: colors.primary, opacity: pressed ? 0.88 : 1 },
+              {
+                backgroundColor: colors.primary,
+                opacity: pressed ? 0.88 : 1,
+                flexDirection: 'row',
+                justifyContent: 'center',
+                gap: 8,
+              },
             ]}
           >
-            <Text style={styles.primaryCtaText}>➕ Yeni Ödeme / Taksit</Text>
+            <NavIcon name="plus" size={16} color={colors.primaryText} strokeWidth={2} />
+            <Text style={[styles.primaryCtaText, { color: colors.primaryText }]}>
+              Yeni ödeme ekle
+            </Text>
           </Pressable>
 
           <View style={styles.navList}>
@@ -207,24 +218,31 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                         : pressed
                           ? colors.surfaceElevated
                           : 'transparent',
-                      borderColor: active ? colors.glassBorder : 'transparent',
+                      borderColor: active ? colors.border : 'transparent',
                     },
                   ]}
                 >
                   <View style={styles.sidebarItemLeft}>
-                    <Text style={styles.navEmoji}>{item.icon}</Text>
+                    <NavIcon
+                      name={item.icon}
+                      size={17}
+                      color={active ? colors.primary : colors.textMuted}
+                    />
                     <Text
                       style={[
                         styles.sidebarItemText,
-                        { color: active ? colors.primary : colors.textSecondary },
+                        {
+                          color: active ? colors.text : colors.textSecondary,
+                          fontWeight: active ? '700' : '500',
+                        },
                       ]}
                     >
                       {item.label}
                     </Text>
                   </View>
                   {item.badge !== undefined && (
-                    <View style={[styles.badge, { backgroundColor: colors.warningSoft }]}>
-                      <Text style={[styles.badgeText, { color: colors.warning }]}>
+                    <View style={[styles.badge, { backgroundColor: colors.surfaceElevated }]}>
+                      <Text style={[styles.badgeText, { color: colors.textSecondary }]}>
                         {item.badge}
                       </Text>
                     </View>
@@ -252,7 +270,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 onPress={onOpenSettingsModal}
                 hitSlop={8}
               >
-                <Text style={[styles.syncGear, { color: colors.textMuted }]}>⚙️</Text>
+                <NavIcon name="settings" size={15} color={colors.textMuted} />
               </Pressable>
             </Pressable>
 
@@ -265,11 +283,15 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                     backgroundColor: colors.surfaceElevated,
                     borderColor: colors.border,
                     opacity: pressed ? 0.8 : 1,
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 6,
                   },
                 ]}
               >
+                <NavIcon name="book" size={14} color={colors.textSecondary} />
                 <Text numberOfLines={1} style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  📖 Yönergeler
+                  Rehber
                 </Text>
               </Pressable>
 
@@ -281,11 +303,19 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                     backgroundColor: colors.surfaceElevated,
                     borderColor: colors.border,
                     opacity: pressed ? 0.8 : 1,
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 6,
                   },
                 ]}
               >
+                <NavIcon
+                  name={themeMode === 'dark' ? 'sun' : 'moon'}
+                  size={14}
+                  color={colors.textSecondary}
+                />
                 <Text numberOfLines={1} style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  {themeMode === 'dark' ? '☀️ Açık' : '🌙 Koyu'}
+                  {themeMode === 'dark' ? 'Açık' : 'Koyu'}
                 </Text>
               </Pressable>
             </View>
@@ -299,11 +329,15 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                     backgroundColor: colors.surfaceElevated,
                     borderColor: colors.border,
                     opacity: pressed ? 0.8 : 1,
+                    flexDirection: 'row',
+                    justifyContent: 'center',
+                    gap: 6,
                   },
                 ]}
               >
+                <NavIcon name="lock" size={14} color={colors.textSecondary} />
                 <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  🔒 Uygulamayı Kilitle
+                  Uygulamayı kilitle
                 </Text>
               </Pressable>
             )}
@@ -311,7 +345,15 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
         </View>
 
         {/* Main Desktop Workspace */}
-        <View style={styles.desktopMain}>{children}</View>
+        <View style={styles.desktopMain}>
+          <WebMotionBox
+            transitionKey={activeScreen}
+            yOffset={6}
+            style={styles.desktopMainInner}
+          >
+            {children}
+          </WebMotionBox>
+        </View>
       </View>
     );
   }
@@ -1060,5 +1102,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '800',
+  },
+  desktopMainInner: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
   },
 });
