@@ -60,7 +60,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
       <View style={styles.headerRow}>
         <View style={styles.titleBlock}>
           <Text style={[styles.heading, { color: colors.text }]}>
-            Genel finansal durum
+            Genel Finansal Durum
           </Text>
           <Text style={[styles.subtitle, { color: colors.textMuted }]}>
             Ay seçiminden bağımsız anlık net pozisyon: portföy, mevcut nakit, bekleyen alacaklar ve
@@ -80,7 +80,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
         >
           <NavIcon name="history" size={15} color={colors.textSecondary} />
           <Text style={[styles.historyBtnText, { color: colors.text }]}>
-            Geçmiş ve değişimler
+            Geçmiş ve Değişimler
           </Text>
         </Pressable>
       </View>
@@ -112,7 +112,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
               ]}
             >
               <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
-                Artılar (varlık ve alacak)
+                Artılar (Varlık ve Alacak)
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAssetsAndIncome}
@@ -132,7 +132,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
               ]}
             >
               <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
-                Eksiler (tüm kalan borçlar)
+                Eksiler (Tüm Kalan Borçlar)
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAllDebts}
@@ -162,7 +162,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
           >
             <View style={styles.colHeaderRow}>
               <Text style={[styles.colHeading, { color: colors.text }]}>
-                Artılar (varlık ve alacak)
+                Artılar (Varlık ve Alacak)
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAssetsAndIncome}
@@ -183,7 +183,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             >
               <View style={styles.lineLeft}>
                 <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
-                  Toplam portföy (TEFAS + BIST)
+                  Toplam Portföy (TEFAS + BIST)
                 </Text>
                 <NavIcon name="arrowRight" size={14} color={colors.textMuted} />
               </View>
@@ -197,7 +197,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             {liveOverallPosition.currentCashBalance > 0 && (
               <View style={[styles.lineItem, { borderTopColor: colors.border }]}>
                 <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
-                  Mevcut bakiye (nakit)
+                  Mevcut Bakiye (Nakit)
                 </Text>
                 <AnimatedNumber
                   value={liveOverallPosition.currentCashBalance}
@@ -210,7 +210,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             {liveOverallPosition.totalPendingIncome > 0 && (
               <View style={[styles.lineItem, { borderTopColor: colors.border }]}>
                 <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
-                  Henüz gelmemiş gelir ve alacaklar
+                  Henüz Gelmemiş Gelir ve Alacaklar
                 </Text>
                 <AnimatedNumber
                   value={liveOverallPosition.totalPendingIncome}
@@ -231,7 +231,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
           >
             <View style={styles.colHeaderRow}>
               <Text style={[styles.colHeading, { color: colors.text }]}>
-                Eksiler (tüm kalan borçlar)
+                Eksiler (Tüm Kalan Borçlar)
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAllDebts}
@@ -252,7 +252,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             >
               <View style={styles.lineLeft}>
                 <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
-                  Tüm kalan borçlar (taksit, kredi ve tekil)
+                  Tüm Kalan Borçlar (Taksit, Kredi ve Tekil)
                 </Text>
                 <NavIcon name="arrowRight" size={14} color={colors.textMuted} />
               </View>
@@ -266,7 +266,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             {liveOverallPosition.unpaidNonInstallmentCurrentMonth > 0 && (
               <View style={[styles.lineItem, { borderTopColor: colors.border }]}>
                 <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>
-                  {refMonthShort} ödenmemiş sabit ödemeler
+                  {refMonthShort} Ödenmemiş Sabit Ödemeler
                 </Text>
                 <AnimatedNumber
                   value={liveOverallPosition.unpaidNonInstallmentCurrentMonth}

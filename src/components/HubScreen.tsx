@@ -187,7 +187,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
       <View style={styles.topRow}>
         <View style={styles.topTitleWrap}>
           <Text style={[styles.pageTitle, { color: colors.text }]}>
-            Genel özet
+            Genel Özet
           </Text>
           <Text style={[styles.pageSubtitle, { color: colors.textMuted }]}>
             {formatMonthLabel(selectedMonth)} ödeme yükün, gelir dengen, portföyün ve alışverişe en uygun kartların
@@ -223,7 +223,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
           <View style={styles.heroLeft}>
             <View style={styles.heroBadgeRow}>
               <Text style={[styles.heroTagText, { color: colors.text }]}>
-                {formatMonthLabel(selectedMonth)} ödeme yükü
+                {formatMonthLabel(selectedMonth)} Ödeme Yükü
               </Text>
               <Text style={[styles.heroCountText, { color: colors.textMuted }]}>
                 · {monthlySummary.paidCount}/{monthlySummary.activeCount} ödeme tamamlandı

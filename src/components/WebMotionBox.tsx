@@ -1,5 +1,5 @@
-import React from 'react';
-import { Platform, StyleProp, View, ViewStyle } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, Easing, Platform, StyleProp, View, ViewStyle } from 'react-native';
 import { motion } from 'motion/react';
 
 interface WebMotionBoxProps {
@@ -13,18 +13,58 @@ interface WebMotionBoxProps {
 const EASE_OUT_SWISS: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 /**
- * Brisk 180ms ease-out entrance wrapper backed by `motion/react` on Web
- * (renders as a plain zero-overhead View on native iOS/Android).
+ * Brisk 180ms ease-out entrance wrapper:
+ * - Web: `motion/react` (`cubic-bezier(0.22, 1, 0.36, 1)`)
+ * - Native (iOS / Android): GPU-accelerated `Animated` (`useNativeDriver: true`)
  */
 export const WebMotionBox: React.FC<WebMotionBoxProps> = ({
   children,
   style,
   delay = 0,
-  yOffset = 8,
+  yOffset = 6,
   transitionKey,
 }) => {
+  const [opacity] = useState(() => new Animated.Value(Platform.OS === 'web' ? 1 : 0));
+  const [translateY] = useState(() => new Animated.Value(Platform.OS === 'web' ? 0 : yOffset));
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    opacity.setValue(0);
+    translateY.setValue(yOffset);
+    const anim = Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 180,
+        delay: Math.round(delay * 1000),
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration: 180,
+        delay: Math.round(delay * 1000),
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [transitionKey, delay, yOffset, opacity, translateY]);
+
   if (Platform.OS !== 'web') {
-    return <View style={style}>{children}</View>;
+    return (
+      <Animated.View
+        style={[
+          style,
+          {
+            opacity,
+            transform: [{ translateY }],
+          },
+        ]}
+      >
+        {children}
+      </Animated.View>
+    );
   }
 
   return (

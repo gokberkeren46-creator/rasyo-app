@@ -123,15 +123,15 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
       : Math.max(insets.bottom, Platform.OS === 'ios' ? 16 : 10) + 6;
 
   const navItems: { key: ActiveScreen; icon: NavIconName; label: string; badge?: number }[] = [
-    { key: 'hub', icon: 'overview', label: 'Genel özet' },
+    { key: 'hub', icon: 'overview', label: 'Genel Özet' },
     {
       key: 'installments',
       icon: 'installments',
-      label: 'Taksit ve ödemeler',
+      label: 'Taksit ve Ödemeler',
       badge: monthlySummary.unpaidCount > 0 ? monthlySummary.unpaidCount : undefined,
     },
-    { key: 'cards', icon: 'cards', label: 'Kartlar ve krediler' },
-    { key: 'incomes', icon: 'incomes', label: 'Gelir ve denge' },
+    { key: 'cards', icon: 'cards', label: 'Kartlar ve Krediler' },
+    { key: 'incomes', icon: 'incomes', label: 'Gelir ve Denge' },
     {
       key: 'portfolio',
       icon: 'portfolio',
@@ -199,7 +199,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
           >
             <NavIcon name="plus" size={16} color={colors.primaryText} strokeWidth={2} />
             <Text style={[styles.primaryCtaText, { color: colors.primaryText }]}>
-              Yeni ödeme ekle
+              Yeni Ödeme Ekle
             </Text>
           </Pressable>
 
@@ -337,7 +337,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               >
                 <NavIcon name="lock" size={14} color={colors.textSecondary} />
                 <Text style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  Uygulamayı kilitle
+                  Uygulamayı Kilitle
                 </Text>
               </Pressable>
             )}
@@ -438,9 +438,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-              ⚙️
-            </Text>
+            <NavIcon name="settings" size={16} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -451,9 +449,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-              📖
-            </Text>
+            <NavIcon name="book" size={16} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -464,9 +460,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
             ]}
           >
-            <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-              {themeMode === 'dark' ? '☀️' : '🌙'}
-            </Text>
+            <NavIcon
+              name={themeMode === 'dark' ? 'sun' : 'moon'}
+              size={16}
+              color={colors.textSecondary}
+            />
           </Pressable>
 
           {pinCode && (
@@ -478,15 +476,21 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
               ]}
             >
-              <Text style={[styles.iconBtnEmoji, isNativePhone && styles.iconBtnEmojiNative]}>
-                🔒
-              </Text>
+              <NavIcon name="lock" size={15} color={colors.textSecondary} />
             </Pressable>
           )}
         </View>
       </View>
 
-      <View style={styles.mobileContent}>{children}</View>
+      <View style={styles.mobileContent}>
+        <WebMotionBox
+          transitionKey={activeScreen}
+          yOffset={6}
+          style={styles.desktopMainInner}
+        >
+          {children}
+        </WebMotionBox>
+      </View>
 
       {isNativePhone ? (
         <View
@@ -504,9 +508,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             style={[
               styles.bottomBarNative,
               {
-                backgroundColor: themeMode === 'dark' ? '#252834' : '#FFFFFF',
+                backgroundColor: colors.surface,
                 borderColor: colors.borderStrong,
-                shadowOpacity: themeMode === 'dark' ? 0.45 : 0.14,
+                shadowOpacity: themeMode === 'dark' ? 0.45 : 0.12,
               },
             ]}
           >
@@ -518,7 +522,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               ]}
             >
               <View style={styles.tabIconWrap}>
-                <Text style={styles.bottomTabIconNative}>💳</Text>
+                <NavIcon
+                  name="installments"
+                  size={19}
+                  color={activeScreen === 'installments' ? colors.primary : colors.textMuted}
+                />
                 {monthlySummary.unpaidCount > 0 && (
                   <View style={[styles.mobileBadge, { backgroundColor: colors.warning }]}>
                     <Text style={styles.mobileBadgeText}>{monthlySummary.unpaidCount}</Text>
@@ -543,7 +551,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 activeScreen === 'cards' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              <Text style={styles.bottomTabIconNative}>🏦</Text>
+              <NavIcon
+                name="cards"
+                size={19}
+                color={activeScreen === 'cards' ? colors.primary : colors.textMuted}
+              />
               <Text
                 numberOfLines={1}
                 style={[
@@ -565,12 +577,16 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 },
               ]}
             >
-              <Text style={styles.bottomTabCenterIconNative}>🏠</Text>
+              <NavIcon
+                name="overview"
+                size={19}
+                color={activeScreen === 'hub' ? colors.primaryText : colors.primary}
+              />
               <Text
                 numberOfLines={1}
                 style={[
                   styles.bottomTabCenterLabelNative,
-                  { color: activeScreen === 'hub' ? '#FFFFFF' : colors.primary },
+                  { color: activeScreen === 'hub' ? colors.primaryText : colors.primary },
                 ]}
               >
                 Özet
@@ -584,7 +600,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
                 activeScreen === 'incomes' && { backgroundColor: colors.primarySoft },
               ]}
             >
-              <Text style={styles.bottomTabIconNative}>💰</Text>
+              <NavIcon
+                name="incomes"
+                size={19}
+                color={activeScreen === 'incomes' ? colors.primary : colors.textMuted}
+              />
               <Text
                 numberOfLines={1}
                 style={[
@@ -604,7 +624,11 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               ]}
             >
               <View style={styles.tabIconWrap}>
-                <Text style={styles.bottomTabIconNative}>📈</Text>
+                <NavIcon
+                  name="portfolio"
+                  size={19}
+                  color={activeScreen === 'portfolio' ? colors.primary : colors.textMuted}
+                />
                 {portfolioSummary.holdingsCount > 0 && (
                   <View style={[styles.mobileBadge, { backgroundColor: colors.primary }]}>
                     <Text style={styles.mobileBadgeText}>

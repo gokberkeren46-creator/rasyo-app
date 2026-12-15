@@ -10,20 +10,22 @@ interface AnimatedNumberProps {
   numberOfLines?: number;
 }
 
-function isAnimationEnabledOnWeb(): boolean {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
-  if (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
-    return false;
+function isAnimationEnabled(): boolean {
+  if (Platform.OS === 'web') {
+    if (typeof window === 'undefined') return false;
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return false;
+    }
   }
-  return true;
+  return typeof requestAnimationFrame === 'function';
 }
 
 /**
- * Smooth numeric interpolation powered by `ola` on Web, honoring
- * `prefers-reduced-motion`, with instant fallback on native.
+ * Smooth numeric interpolation powered by `ola` across Web, iOS, and Android,
+ * honoring `prefers-reduced-motion` on Web with tabular-nums alignment.
  */
 export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   value,
@@ -33,7 +35,7 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   numberOfLines,
 }) => {
   const safeTarget = Number.isFinite(value) ? value : 0;
-  const canAnimate = isAnimationEnabledOnWeb();
+  const canAnimate = isAnimationEnabled();
   const [displayValue, setDisplayValue] = useState<number>(safeTarget);
   const olaRef = useRef<ReturnType<typeof Ola> | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -53,12 +55,12 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
       cancelAnimationFrame(rafRef.current);
     }
 
-    const startTime = performance.now();
+    const startTime = Date.now();
     const tick = () => {
       const current = pos.value;
       const done =
         Math.abs(current - safeTarget) < 0.05 ||
-        performance.now() - startTime > durationMs + 140;
+        Date.now() - startTime > durationMs + 140;
 
       if (done) {
         setDisplayValue(safeTarget);

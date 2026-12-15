@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Release Android APK (Rasyo v1.4.0a)
+    name: Build Release Android APK (Rasyo v1.5.0)
     runs-on: ubuntu-latest
 
     steps:
@@ -70,24 +70,24 @@ jobs:
             echo "app-release.apk bulunamadi!"
             exit 1
           fi
-          cp "$APK_PATH" Rasyo-v1.4.0a.apk
-          ls -lh Rasyo-v1.4.0a.apk
+          cp "$APK_PATH" Rasyo-v1.5.0.apk
+          ls -lh Rasyo-v1.5.0.apk
 
       - name: APK Artifact Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Rasyo-v1.4.0a-android-apk
-          path: Rasyo-v1.4.0a.apk
+          name: Rasyo-v1.5.0-android-apk
+          path: Rasyo-v1.5.0.apk
           retention-days: 30
 
-      - name: GitHub Release (v1.4.0a) Yayınla
+      - name: GitHub Release (v1.5.0) Yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.4.0a >/dev/null 2>&1; then
-            gh release upload v1.4.0a Rasyo-v1.4.0a.apk --clobber
+          if gh release view v1.5.0 >/dev/null 2>&1; then
+            gh release upload v1.5.0 Rasyo-v1.5.0.apk --clobber
           else
-            gh release create v1.4.0a Rasyo-v1.4.0a.apk \
-              --title "Rasyo v1.4.0a" \
-              --notes "Ay bağımsız anlık Genel Bilanço, Genel Özet entegrasyonu ve günlük snapshot eşitleme düzeltmesi."
+            gh release create v1.5.0 Rasyo-v1.5.0.apk \
+              --title "Rasyo v1.5.0" \
+              --notes "İsviçre Özel Bankacılık tasarımı, 1.5px SVG ikonografi, Motion & Ola animasyonları, ay bağımsız anlık Genel Bilanço ve snapshot eşitlemesi."
           fi
