@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -59,6 +60,14 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
   const [monthFilter, setMonthFilter] = useState<string>('all');
   const [olderDate, setOlderDate] = useState<string | null>(null);
   const [newerDate, setNewerDate] = useState<string | null>(null);
+  const dateStripRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const dateStripXRef = useRef(0);
+
+  const scrollDateStripBy = (deltaX: number) => {
+    const nextX = Math.max(0, dateStripXRef.current + deltaX);
+    dateStripRef.current?.scrollTo({ x: nextX, animated: true });
+    dateStripXRef.current = nextX;
+  };
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
@@ -299,11 +308,7 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
               <>
                 {/* Month Filter Strip */}
                 {availableMonths.length > 0 && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.miniChips}
-                  >
+                  <View style={styles.miniChipsWrap}>
                     <Pressable
                       onPress={() => handleSelectMonthFilter('all')}
                       style={[
@@ -355,16 +360,45 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
                         </Pressable>
                       );
                     })}
-                  </ScrollView>
+                  </View>
                 )}
 
                 {/* Daily Snapshot Strip */}
-                <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                  📅 Kayıtlı Günler ({filteredSnapshots.length})
-                </Text>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+                    📅 Kayıtlı Günler ({filteredSnapshots.length})
+                  </Text>
+                  {filteredSnapshots.length > 3 && (
+                    <View style={styles.stripNavRow}>
+                      <Pressable
+                        onPress={() => scrollDateStripBy(-280)}
+                        style={[
+                          styles.stripNavBtn,
+                          { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                        ]}
+                      >
+                        <Text style={[styles.stripNavBtnText, { color: colors.text }]}>‹</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => scrollDateStripBy(280)}
+                        style={[
+                          styles.stripNavBtn,
+                          { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                        ]}
+                      >
+                        <Text style={[styles.stripNavBtnText, { color: colors.text }]}>›</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
                 <ScrollView
+                  ref={dateStripRef}
                   horizontal
-                  showsHorizontalScrollIndicator={false}
+                  showsHorizontalScrollIndicator={Platform.OS === 'web'}
+                  onScroll={(e) => {
+                    dateStripXRef.current = e.nativeEvent.contentOffset.x;
+                  }}
+                  scrollEventThrottle={16}
                   contentContainerStyle={styles.dateStrip}
                 >
                   {filteredSnapshots.map((snap, idx) => {
@@ -447,11 +481,7 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
                       <Text style={[styles.compareLabel, { color: colors.textMuted }]}>
                         Başlangıç Günü
                       </Text>
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.miniChips}
-                      >
+                      <View style={styles.miniChipsWrap}>
                         {filteredSnapshots.map((s) => (
                           <Pressable
                             key={`old_${s.snapshotDate}`}
@@ -475,17 +505,13 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
                             </Text>
                           </Pressable>
                         ))}
-                      </ScrollView>
+                      </View>
                     </View>
                     <View style={styles.compareCol}>
                       <Text style={[styles.compareLabel, { color: colors.textMuted }]}>
                         Bitiş Günü
                       </Text>
-                      <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.miniChips}
-                      >
+                      <View style={styles.miniChipsWrap}>
                         {filteredSnapshots.map((s) => (
                           <Pressable
                             key={`new_${s.snapshotDate}`}
@@ -509,7 +535,7 @@ export const BalanceHistoryModal: React.FC<BalanceHistoryModalProps> = ({
                             </Text>
                           </Pressable>
                         ))}
-                      </ScrollView>
+                      </View>
                     </View>
                   </View>
                 )}
@@ -744,13 +770,37 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
   },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  stripNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stripNavBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stripNavBtnText: {
+    fontSize: 16,
+    fontWeight: '800',
+    lineHeight: 18,
+  },
   sectionLabel: {
     fontSize: 13,
     fontWeight: '800',
   },
   dateStrip: {
     gap: 10,
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
   dateCard: {
     borderRadius: 14,
@@ -786,7 +836,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  miniChips: {
+  miniChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
   },
   miniChip: {
