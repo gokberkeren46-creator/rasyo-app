@@ -246,7 +246,7 @@ function aggregatePerFundChanges(tefasHoldings: PortfolioHolding[]): {
   return Array.from(byCode.entries()).map(([code, delta]) => ({ code, delta }));
 }
 
-function getUpcomingTsi1030Weekdays(now: Date, limit: number): Date[] {
+function getUpcomingTsi1105Weekdays(now: Date, limit: number): Date[] {
   const nowMs = now.getTime();
   const tsiNow = new Date(nowMs + TSI_OFFSET_MS);
   const baseYear = tsiNow.getUTCFullYear();
@@ -255,8 +255,8 @@ function getUpcomingTsi1030Weekdays(now: Date, limit: number): Date[] {
 
   const dates: Date[] = [];
   for (let offset = 0; offset < 30 && dates.length < limit; offset += 1) {
-    // 10:30 TSİ (UTC+3) === 07:30 UTC
-    const fireUtcMs = Date.UTC(baseYear, baseMonth, baseDay + offset, 7, 30, 0, 0);
+    // 11:05 TSİ (UTC+3) === 08:05 UTC (aligned right after the 11:00 TSİ TEFAS update window)
+    const fireUtcMs = Date.UTC(baseYear, baseMonth, baseDay + offset, 8, 5, 0, 0);
     if (fireUtcMs <= nowMs) continue;
 
     const tsiDayCheck = new Date(fireUtcMs + TSI_OFFSET_MS);
@@ -271,7 +271,7 @@ function getUpcomingTsi1030Weekdays(now: Date, limit: number): Date[] {
 /**
  * Schedules:
  * 1) 23:00 device-local reminders on the evening before any unpaid card/loan due date.
- * 2) Weekday 10:30 TSİ (07:30 UTC) daily summaries for TEFAS funds and BIST stocks.
+ * 2) Weekday 11:05 TSİ (08:05 UTC) daily summaries for TEFAS funds and BIST stocks (aligned after 11:00 TSİ TEFAS update).
  */
 export async function syncPaymentReminderNotifications(
   items: PaymentItem[],
@@ -321,7 +321,7 @@ export async function syncPaymentReminderNotifications(
     const bistHoldings = portfolioHoldings.filter((h) => h.assetType === 'bist');
 
     if (tefasHoldings.length > 0 || bistHoldings.length > 0) {
-      const weekdaySlots = getUpcomingTsi1030Weekdays(now, MAX_PORTFOLIO_WEEKDAYS);
+      const weekdaySlots = getUpcomingTsi1105Weekdays(now, MAX_PORTFOLIO_WEEKDAYS);
       const tefasSummary =
         tefasHoldings.length > 0 ? computePortfolioSummary(tefasHoldings, null) : null;
       const tefasPerFund = tefasHoldings.length > 0 ? aggregatePerFundChanges(tefasHoldings) : [];

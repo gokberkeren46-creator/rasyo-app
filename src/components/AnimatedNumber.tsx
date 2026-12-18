@@ -8,6 +8,8 @@ interface AnimatedNumberProps {
   durationMs?: number;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  adjustsFontSizeToFit?: boolean;
+  minimumFontScale?: number;
 }
 
 function isAnimationEnabled(): boolean {
@@ -33,6 +35,8 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   durationMs = 340,
   style,
   numberOfLines,
+  adjustsFontSizeToFit,
+  minimumFontScale,
 }) => {
   const safeTarget = Number.isFinite(value) ? value : 0;
   const canAnimate = isAnimationEnabled();
@@ -87,6 +91,8 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   return (
     <Text
       numberOfLines={numberOfLines}
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
+      minimumFontScale={minimumFontScale}
       style={[{ fontVariant: ['tabular-nums'] }, style]}
     >
       {formatter(renderedValue)}

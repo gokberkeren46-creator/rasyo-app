@@ -828,7 +828,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
             </Text>
             <Text style={[styles.helperText, { color: colors.textMuted }]}>
               ‼️ Ertesi gün ödenmemiş kart/kredi varsa yerel saat 23:00&apos;te; ▲/▼
-              portföyünde fon ve hisse varsa hafta içi sabah TSİ 10:30&apos;da bildirim
+              portföyünde fon ve hisse varsa hafta içi sabah TSİ 11:05&apos;te bildirim
               gönderilir.
             </Text>
             <View style={styles.btnRow}>

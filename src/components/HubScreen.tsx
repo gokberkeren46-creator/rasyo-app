@@ -233,6 +233,9 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
             <AnimatedNumber
               value={monthlySummary.totalDue}
               formatter={(v) => formatCurrency(v)}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
               style={[styles.heroMainAmount, { color: colors.text }]}
             />
 

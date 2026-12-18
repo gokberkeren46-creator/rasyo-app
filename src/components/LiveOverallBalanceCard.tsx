@@ -50,6 +50,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
     <View
       style={[
         styles.sheet,
+        !isWide && styles.sheetCompactPad,
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
@@ -91,6 +92,9 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
           <AnimatedNumber
             value={liveOverallPosition.overallNet}
             formatter={formatSignedNet}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.68}
             style={[
               variant === 'compact' ? styles.netValueCompact : styles.netValueFull,
               { color: netColor },
@@ -100,23 +104,26 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
         </View>
 
         {variant === 'compact' && (
-          <View style={styles.compactTotals}>
+          <View style={[styles.compactTotals, !isWide && styles.compactTotalsNarrow]}>
             <Pressable
               onPress={() => setActiveScreen('incomes')}
               style={({ pressed }) => [
                 styles.compactMetric,
-                {
-                  borderLeftColor: colors.border,
-                  opacity: pressed ? 0.72 : 1,
-                },
+                isWide
+                  ? { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 16 }
+                  : styles.compactMetricNarrow,
+                { opacity: pressed ? 0.72 : 1 },
               ]}
             >
-              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
+              <Text numberOfLines={1} style={[styles.metricLabel, { color: colors.textMuted }]}>
                 Artılar (Varlık ve Alacak)
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAssetsAndIncome}
                 formatter={(v) => `+${formatCurrency(v)}`}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.72}
                 style={[styles.metricValue, { color: colors.success }]}
               />
             </Pressable>
@@ -125,18 +132,21 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
               onPress={() => setActiveScreen('installments')}
               style={({ pressed }) => [
                 styles.compactMetric,
-                {
-                  borderLeftColor: colors.border,
-                  opacity: pressed ? 0.72 : 1,
-                },
+                isWide
+                  ? { borderLeftWidth: 1, borderLeftColor: colors.border, paddingLeft: 16 }
+                  : styles.compactMetricNarrow,
+                { opacity: pressed ? 0.72 : 1 },
               ]}
             >
-              <Text style={[styles.metricLabel, { color: colors.textMuted }]}>
+              <Text numberOfLines={1} style={[styles.metricLabel, { color: colors.textMuted }]}>
                 Eksiler (Tüm Kalan Borçlar)
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAllDebts}
                 formatter={(v) => `−${formatCurrency(v)}`}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.72}
                 style={[styles.metricValue, { color: colors.danger }]}
               />
             </Pressable>
@@ -290,6 +300,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingVertical: 20,
     gap: 16,
+    overflow: 'hidden',
+  },
+  sheetCompactPad: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
   },
   headerRow: {
     flexDirection: 'row',
@@ -336,16 +351,19 @@ const styles = StyleSheet.create({
   },
   netLeft: {
     gap: 4,
+    flexShrink: 1,
+    maxWidth: '100%',
+    minWidth: 0,
   },
   netValueCompact: {
-    fontSize: 32,
+    fontSize: 30,
     fontWeight: '800',
-    letterSpacing: -0.9,
+    letterSpacing: -0.8,
   },
   netValueFull: {
-    fontSize: 36,
+    fontSize: 34,
     fontWeight: '800',
-    letterSpacing: -1.0,
+    letterSpacing: -0.9,
   },
   netStatus: {
     fontSize: 13.5,
@@ -354,12 +372,21 @@ const styles = StyleSheet.create({
   compactTotals: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 20,
+    gap: 16,
+    maxWidth: '100%',
+  },
+  compactTotalsNarrow: {
+    width: '100%',
+    gap: 12,
   },
   compactMetric: {
-    borderLeftWidth: 1,
-    paddingLeft: 16,
     gap: 3,
+    minWidth: 0,
+    flexShrink: 1,
+  },
+  compactMetricNarrow: {
+    flex: 1,
+    minWidth: 130,
   },
   metricLabel: {
     fontSize: 13,
@@ -411,7 +438,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   lineLabel: {
     fontSize: 13.5,
@@ -421,5 +449,6 @@ const styles = StyleSheet.create({
   lineAmount: {
     fontSize: 14,
     fontWeight: '700',
+    flexShrink: 0,
   },
 });
