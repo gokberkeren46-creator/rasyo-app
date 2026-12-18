@@ -1,0 +1,97 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Rasyo v1.5.0 — iOS Unsigned IPA (M2)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      node: 22
+      xcode: latest
+      cocoapods: default
+      vars:
+        EXPO_PUBLIC_API_BASE_URL: "https://rasyo-by-ge.vercel.app"
+    scripts:
+      - name: Bağımlılıkları Yükle
+        script: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Ortam Değişkenlerini Hazırla (.env)
+        script: |
+          touch .env
+          if [ -n "$EXPO_PUBLIC_SUPABASE_URL" ]; then
+            echo "EXPO_PUBLIC_SUPABASE_URL=$EXPO_PUBLIC_SUPABASE_URL" >> .env
+          fi
+          if [ -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY" >> .env
+          fi
+          echo "EXPO_PUBLIC_API_BASE_URL=${EXPO_PUBLIC_API_BASE_URL:-https://rasyo-by-ge.vercel.app}" >> .env
+
+      - name: Expo iOS Prebuild (CNG)
+        script: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Swift 6.2 Uyum Yaması
+        script: |
+          xcodebuild -version
+          swift --version
+          node -e '
+            const fs = require("fs");
+            const p = "node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift";
+            if (!fs.existsSync(p)) {
+              console.log("JavaScriptObject.swift not found, skipping patch");
+              process.exit(0);
+            }
+            let s = fs.readFileSync(p, "utf8");
+            const target = "try runtime._withUnsafeGuaranteedRef { runtime in\n      try JavaScriptActor.assumeIsolated {\n        try encode(JavaScriptValue.Slot(slot), runtime)\n      }\n    }";
+            const replacement = "let slotAddress = UInt(bitPattern: slot)\n    try runtime._withUnsafeGuaranteedRef { runtime in\n      try JavaScriptActor.assumeIsolated {\n        let isolatedSlot = UnsafeMutablePointer<facebook.jsi.Value>(bitPattern: slotAddress)!\n        try encode(JavaScriptValue.Slot(isolatedSlot), runtime)\n      }\n    }";
+            if (s.includes(target)) {
+              fs.writeFileSync(p, s.replace(target, replacement), "utf8");
+              console.log("Patched JavaScriptObject.swift for Swift 6.2");
+            } else {
+              console.log("Target snippet not found in JavaScriptObject.swift");
+            }
+          '
+
+      - name: CocoaPods Kur
+        script: |
+          cd ios
+          pod install
+
+      - name: Xcode Release Derlemesi (İmzasız)
+        script: |
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "xcworkspace bulunamadi!"
+            exit 1
+          fi
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Workspace: $WORKSPACE | Scheme: $SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: IPA Paketini Oluştur
+        script: |
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Derlenmis .app bulunamadi!"
+            exit 1
+          fi
+          echo "Bulunan .app: $APP_PATH"
+          mkdir -p ipa_out/Payload
+          cp -R "$APP_PATH" ipa_out/Payload/
+          cd ipa_out
+          zip -qr ../Rasyo-v1.5.0-unsigned.ipa Payload
+          ls -lh ../Rasyo-v1.5.0-unsigned.ipa
+
+    artifacts:
+      - Rasyo-v1.5.0-unsigned.ipa
