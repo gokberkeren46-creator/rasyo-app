@@ -1,6 +1,6 @@
 workflows:
   ios-unsigned-ipa:
-    name: Rasyo v1.5.0 — iOS Unsigned IPA (M2)
+    name: Rasyo v1.5.1 — iOS Unsigned IPA (M2)
     instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
@@ -92,8 +92,8 @@ workflows:
           mkdir -p ipa_out/Payload
           cp -R "$APP_PATH" ipa_out/Payload/
           cd ipa_out
-          zip -qr ../Rasyo-v1.5.0-unsigned.ipa Payload
-          ls -lh ../Rasyo-v1.5.0-unsigned.ipa
+          zip -qr ../Rasyo-v1.5.1-unsigned.ipa Payload
+          ls -lh ../Rasyo-v1.5.1-unsigned.ipa
 
     artifacts:
-      - Rasyo-v1.5.0-unsigned.ipa
+      - Rasyo-v1.5.1-unsigned.ipa
