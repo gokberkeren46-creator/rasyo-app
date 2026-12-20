@@ -15,12 +15,22 @@ import { AnimatedNumber } from './AnimatedNumber';
 
 const MARGIN_OPTIONS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5] as const;
 const QUICK_AZN_PRESETS = [100, 250, 500, 1000] as const;
+const QUICK_TRY_PRESETS = [5000, 10000, 25000, 50000] as const;
+
+type SaleDirection = 'azn_to_try' | 'try_to_azn';
 
 function formatRate(rate: number): string {
   return rate.toLocaleString('tr-TR', {
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,
   });
+}
+
+function formatAzn(amount: number): string {
+  return `${amount.toLocaleString('tr-TR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} AZN`;
 }
 
 function formatMarginLabel(pct: number): string {
@@ -31,7 +41,7 @@ function formatMarginLabel(pct: number): string {
 }
 
 /**
- * Quick AZN (Manat) Sale Calculator placed directly beneath the live AZN rate bar.
+ * Bidirectional AZN <-> TRY Sale Calculator placed directly beneath the live AZN rate bar.
  * Uses the live Google Finance / FX rate (`exchangeRates.aznToTry`) without modifying
  * any Rasyo balances. Side-by-side on Web/wide screens, stacked on mobile.
  */
@@ -41,39 +51,63 @@ export const ManatSaleCalculatorCard: React.FC = () => {
   const { themeMode, exchangeRates } = useFinance();
   const colors = getThemeColors(themeMode);
 
-  const [aznInput, setAznInput] = useState<string>('100');
+  const [direction, setDirection] = useState<SaleDirection>('azn_to_try');
+  const [amountInput, setAmountInput] = useState<string>('100');
   const [marginPct, setMarginPct] = useState<number>(1);
   const [copiedKey, setCopiedKey] = useState<'exact' | 'rounded' | null>(null);
 
-  const parsedAzn = useMemo(() => {
-    const cleaned = aznInput.replace(/\s+/g, '').replace(',', '.');
+  const parsedInput = useMemo(() => {
+    const cleaned = amountInput.replace(/\s+/g, '').replace(',', '.');
     const n = Number(cleaned);
     return Number.isFinite(n) && n > 0 ? n : 0;
-  }, [aznInput]);
+  }, [amountInput]);
+
+  const handleSwitchDirection = (next: SaleDirection) => {
+    if (next === direction) return;
+    setDirection(next);
+    setAmountInput(next === 'azn_to_try' ? '100' : '10000');
+    setCopiedKey(null);
+  };
 
   const calc = useMemo(() => {
     const baseRate = exchangeRates.aznToTry > 0 ? exchangeRates.aznToTry : 0;
     const sellRate = baseRate * (1 + marginPct / 100);
-    const baseTotalTry = parsedAzn * baseRate;
-    const exactTotalTry = parsedAzn * sellRate;
-    const rounded5Try = Math.round(exactTotalTry / 5) * 5;
-    const profitTry = exactTotalTry - baseTotalTry;
+
+    if (direction === 'azn_to_try') {
+      const baseTotalTry = parsedInput * baseRate;
+      const exactTotalTry = parsedInput * sellRate;
+      const rounded5Try = Math.round(exactTotalTry / 5) * 5;
+      const profitTry = exactTotalTry - baseTotalTry;
+      return {
+        baseRate,
+        sellRate,
+        exactPrimary: exactTotalTry,
+        roundedPrimary: rounded5Try,
+        profitTry,
+      };
+    }
+
+    // TL -> AZN: buyer gives `parsedInput` TRY, how many AZN to give at sellRate?
+    const exactAzn = sellRate > 0 ? parsedInput / sellRate : 0;
+    const roundedAzn = Math.round(exactAzn);
+    const profitTry = parsedInput - exactAzn * baseRate;
     return {
       baseRate,
       sellRate,
-      baseTotalTry,
-      exactTotalTry,
-      rounded5Try,
+      exactPrimary: exactAzn,
+      roundedPrimary: roundedAzn,
       profitTry,
     };
-  }, [exchangeRates.aznToTry, marginPct, parsedAzn]);
+  }, [direction, exchangeRates.aznToTry, marginPct, parsedInput]);
 
   const handleCopy = async (amount: number, kind: 'exact' | 'rounded') => {
     try {
-      const text =
-        kind === 'rounded'
-          ? `${Math.round(amount)} ₺`
-          : formatCurrency(amount);
+      let text: string;
+      if (direction === 'azn_to_try') {
+        text = kind === 'rounded' ? `${Math.round(amount)} ₺` : formatCurrency(amount);
+      } else {
+        text = kind === 'rounded' ? `${Math.round(amount)} AZN` : formatAzn(amount);
+      }
       await Clipboard.setStringAsync(text);
       setCopiedKey(kind);
       setTimeout(() => {
@@ -83,6 +117,9 @@ export const ManatSaleCalculatorCard: React.FC = () => {
       // Ignore clipboard failures on restricted contexts
     }
   };
+
+  const presets = direction === 'azn_to_try' ? QUICK_AZN_PRESETS : QUICK_TRY_PRESETS;
+  const inputUnit = direction === 'azn_to_try' ? 'AZN' : '₺';
 
   return (
     <View
@@ -96,7 +133,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
       ]}
     >
       <View style={[styles.layoutRow, isWide && styles.layoutRowWide]}>
-        {/* Left / Top: Amount & Profit Margin Controls */}
+        {/* Left / Top: Direction, Amount & Profit Margin Controls */}
         <View
           style={[
             styles.controlsCol,
@@ -108,9 +145,60 @@ export const ManatSaleCalculatorCard: React.FC = () => {
           ]}
         >
           <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: colors.text }]}>
-              Manat Satış Hesaplayıcı
-            </Text>
+            <View style={styles.titleLeft}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                Manat Satış Hesaplayıcı
+              </Text>
+              <View
+                style={[
+                  styles.directionSegment,
+                  { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                ]}
+              >
+                <Pressable
+                  onPress={() => handleSwitchDirection('azn_to_try')}
+                  style={[
+                    styles.dirBtn,
+                    direction === 'azn_to_try' && { backgroundColor: colors.primary },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dirBtnText,
+                      {
+                        color:
+                          direction === 'azn_to_try'
+                            ? colors.primaryText
+                            : colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    AZN → ₺
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => handleSwitchDirection('try_to_azn')}
+                  style={[
+                    styles.dirBtn,
+                    direction === 'try_to_azn' && { backgroundColor: colors.primary },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dirBtnText,
+                      {
+                        color:
+                          direction === 'try_to_azn'
+                            ? colors.primaryText
+                            : colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    ₺ → AZN
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
             <Text style={[styles.rateHint, { color: colors.textMuted }]}>
               Baz kur: 1 AZN = {formatRate(calc.baseRate)} ₺
             </Text>
@@ -128,23 +216,23 @@ export const ManatSaleCalculatorCard: React.FC = () => {
               ]}
             >
               <TextInput
-                value={aznInput}
-                onChangeText={setAznInput}
+                value={amountInput}
+                onChangeText={setAmountInput}
                 keyboardType="decimal-pad"
-                placeholder="100"
+                placeholder={direction === 'azn_to_try' ? '100' : '10000'}
                 placeholderTextColor={colors.textMuted}
                 style={[styles.aznInput, { color: colors.text }]}
               />
-              <Text style={[styles.aznUnit, { color: colors.textMuted }]}>AZN</Text>
+              <Text style={[styles.aznUnit, { color: colors.textMuted }]}>{inputUnit}</Text>
             </View>
 
             <View style={styles.presetRow}>
-              {QUICK_AZN_PRESETS.map((preset) => {
-                const active = parsedAzn === preset;
+              {presets.map((preset) => {
+                const active = parsedInput === preset;
                 return (
                   <Pressable
                     key={preset}
-                    onPress={() => setAznInput(String(preset))}
+                    onPress={() => setAmountInput(String(preset))}
                     style={({ pressed }) => [
                       styles.presetChip,
                       {
@@ -160,7 +248,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
                         { color: active ? colors.primaryText : colors.textSecondary },
                       ]}
                     >
-                      {preset}
+                      {preset.toLocaleString('tr-TR')}
                     </Text>
                   </Pressable>
                 );
@@ -224,11 +312,15 @@ export const ManatSaleCalculatorCard: React.FC = () => {
 
           <View style={styles.mainAmountBlock}>
             <Text style={[styles.mainAmountLabel, { color: colors.textMuted }]}>
-              Alınacak Toplam Tutar ({parsedAzn.toLocaleString('tr-TR')} AZN)
+              {direction === 'azn_to_try'
+                ? `Alınacak Toplam Tutar (${parsedInput.toLocaleString('tr-TR')} AZN)`
+                : `Verilecek Manat (${parsedInput.toLocaleString('tr-TR')} ₺ karşılığı)`}
             </Text>
             <AnimatedNumber
-              value={calc.exactTotalTry}
-              formatter={(v) => formatCurrency(v)}
+              value={calc.exactPrimary}
+              formatter={(v) =>
+                direction === 'azn_to_try' ? formatCurrency(v) : formatAzn(v)
+              }
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.7}
@@ -239,12 +331,14 @@ export const ManatSaleCalculatorCard: React.FC = () => {
           <View style={[styles.subStatsRow, { borderTopColor: colors.border }]}>
             <View style={styles.subStatItem}>
               <Text style={[styles.subStatLabel, { color: colors.textMuted }]}>
-                5 ₺ Yuvarlanmış
+                {direction === 'azn_to_try' ? '5 ₺ Yuvarlanmış' : 'Tam Manat (Yuvarlanmış)'}
               </Text>
               <AnimatedNumber
-                value={calc.rounded5Try}
+                value={calc.roundedPrimary}
                 formatter={(v) =>
-                  `${Math.round(v).toLocaleString('tr-TR')} ₺`
+                  direction === 'azn_to_try'
+                    ? `${Math.round(v).toLocaleString('tr-TR')} ₺`
+                    : `${Math.round(v).toLocaleString('tr-TR')} AZN`
                 }
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -275,7 +369,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
 
           <View style={styles.copyRow}>
             <Pressable
-              onPress={() => void handleCopy(calc.exactTotalTry, 'exact')}
+              onPress={() => void handleCopy(calc.exactPrimary, 'exact')}
               style={({ pressed }) => [
                 styles.copyBtn,
                 {
@@ -285,12 +379,16 @@ export const ManatSaleCalculatorCard: React.FC = () => {
               ]}
             >
               <Text style={[styles.copyBtnText, { color: colors.primaryText }]}>
-                {copiedKey === 'exact' ? 'Kopyalandı ✓' : 'Tam Tutarı Kopyala'}
+                {copiedKey === 'exact'
+                  ? 'Kopyalandı ✓'
+                  : direction === 'azn_to_try'
+                    ? 'Tam Tutarı Kopyala'
+                    : 'Tam AZN Kopyala'}
               </Text>
             </Pressable>
 
             <Pressable
-              onPress={() => void handleCopy(calc.rounded5Try, 'rounded')}
+              onPress={() => void handleCopy(calc.roundedPrimary, 'rounded')}
               style={({ pressed }) => [
                 styles.copyBtn,
                 {
@@ -342,13 +440,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 8,
+  },
+  titleLeft: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
   },
   title: {
     fontSize: 15.5,
     fontWeight: '700',
     letterSpacing: -0.25,
+  },
+  directionSegment: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 2,
+    gap: 2,
+  },
+  dirBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  dirBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   rateHint: {
     fontSize: 12.5,
@@ -368,12 +488,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     height: 40,
-    minWidth: 132,
-    flexGrow: 1,
-    maxWidth: 190,
+    width: 170,
+    overflow: 'hidden',
   },
   aznInput: {
     flex: 1,
+    minWidth: 0,
+    width: '100%',
     fontSize: 16,
     fontWeight: '700',
     paddingVertical: 0,
@@ -382,7 +503,8 @@ const styles = StyleSheet.create({
   aznUnit: {
     fontSize: 13,
     fontWeight: '700',
-    marginLeft: 6,
+    marginLeft: 8,
+    flexShrink: 0,
   },
   presetRow: {
     flexDirection: 'row',
