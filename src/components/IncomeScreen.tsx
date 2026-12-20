@@ -44,6 +44,7 @@ import { AppFooter } from './AppFooter';
 import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { CurrencyFlagIcon } from './CurrencyFlagIcon';
 import { LiveOverallBalanceCard } from './LiveOverallBalanceCard';
+import { ManatProfitLedgerCard } from './ManatProfitLedgerCard';
 import { ManatSaleCalculatorCard } from './ManatSaleCalculatorCard';
 import { MonthNavigator } from './MonthNavigator';
 
@@ -1309,8 +1310,9 @@ export const IncomeScreen: React.FC = () => {
         )}
       </View>
 
-      {/* Quick AZN (Manat) Sale Calculator right beneath live AZN rate bar */}
+      {/* Quick AZN (Manat) Sale Calculator & standalone Profit Ledger right beneath live AZN rate bar */}
       <ManatSaleCalculatorCard />
+      <ManatProfitLedgerCard />
 
       {/* Overall Balance Sheet Card (Always-live, month-independent) */}
       <LiveOverallBalanceCard

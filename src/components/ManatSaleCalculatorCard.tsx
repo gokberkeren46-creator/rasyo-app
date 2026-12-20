@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
 import { getThemeColors } from '../theme/colors';
-import { formatCurrency } from '../utils/installmentMath';
 import { AnimatedNumber } from './AnimatedNumber';
 
 const MARGIN_OPTIONS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5] as const;
@@ -24,6 +23,13 @@ function formatRate(rate: number): string {
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,
   });
+}
+
+function formatTl(amount: number): string {
+  return `${amount.toLocaleString('tr-TR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} TL`;
 }
 
 function formatAzn(amount: number): string {
@@ -104,7 +110,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
     try {
       let text: string;
       if (direction === 'azn_to_try') {
-        text = kind === 'rounded' ? `${Math.round(amount)} ₺` : formatCurrency(amount);
+        text = kind === 'rounded' ? `${Math.round(amount)} TL` : formatTl(amount);
       } else {
         text = kind === 'rounded' ? `${Math.round(amount)} AZN` : formatAzn(amount);
       }
@@ -119,7 +125,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
   };
 
   const presets = direction === 'azn_to_try' ? QUICK_AZN_PRESETS : QUICK_TRY_PRESETS;
-  const inputUnit = direction === 'azn_to_try' ? 'AZN' : '₺';
+  const inputUnit = direction === 'azn_to_try' ? 'AZN' : 'TL';
 
   return (
     <View
@@ -173,7 +179,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
                       },
                     ]}
                   >
-                    AZN → ₺
+                    AZN → TL
                   </Text>
                 </Pressable>
                 <Pressable
@@ -194,13 +200,13 @@ export const ManatSaleCalculatorCard: React.FC = () => {
                       },
                     ]}
                   >
-                    ₺ → AZN
+                    TL → AZN
                   </Text>
                 </Pressable>
               </View>
             </View>
             <Text style={[styles.rateHint, { color: colors.textMuted }]}>
-              Baz kur: 1 AZN = {formatRate(calc.baseRate)} ₺
+              Baz kur: 1 AZN = {formatRate(calc.baseRate)} TL
             </Text>
           </View>
 
@@ -306,7 +312,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
               Satış Kuru ({formatMarginLabel(marginPct)} kâr)
             </Text>
             <Text style={[styles.sellRateValue, { color: colors.text }]}>
-              1 AZN = {formatRate(calc.sellRate)} ₺
+              1 AZN = {formatRate(calc.sellRate)} TL
             </Text>
           </View>
 
@@ -314,12 +320,12 @@ export const ManatSaleCalculatorCard: React.FC = () => {
             <Text style={[styles.mainAmountLabel, { color: colors.textMuted }]}>
               {direction === 'azn_to_try'
                 ? `Alınacak Toplam Tutar (${parsedInput.toLocaleString('tr-TR')} AZN)`
-                : `Verilecek Manat (${parsedInput.toLocaleString('tr-TR')} ₺ karşılığı)`}
+                : `Verilecek Manat (${parsedInput.toLocaleString('tr-TR')} TL karşılığı)`}
             </Text>
             <AnimatedNumber
               value={calc.exactPrimary}
               formatter={(v) =>
-                direction === 'azn_to_try' ? formatCurrency(v) : formatAzn(v)
+                direction === 'azn_to_try' ? formatTl(v) : formatAzn(v)
               }
               numberOfLines={1}
               adjustsFontSizeToFit
@@ -331,13 +337,13 @@ export const ManatSaleCalculatorCard: React.FC = () => {
           <View style={[styles.subStatsRow, { borderTopColor: colors.border }]}>
             <View style={styles.subStatItem}>
               <Text style={[styles.subStatLabel, { color: colors.textMuted }]}>
-                {direction === 'azn_to_try' ? '5 ₺ Yuvarlanmış' : 'Tam Manat (Yuvarlanmış)'}
+                {direction === 'azn_to_try' ? '5 TL Yuvarlanmış' : 'Tam Manat (Yuvarlanmış)'}
               </Text>
               <AnimatedNumber
                 value={calc.roundedPrimary}
                 formatter={(v) =>
                   direction === 'azn_to_try'
-                    ? `${Math.round(v).toLocaleString('tr-TR')} ₺`
+                    ? `${Math.round(v).toLocaleString('tr-TR')} TL`
                     : `${Math.round(v).toLocaleString('tr-TR')} AZN`
                 }
                 numberOfLines={1}
@@ -358,7 +364,7 @@ export const ManatSaleCalculatorCard: React.FC = () => {
               </Text>
               <AnimatedNumber
                 value={calc.profitTry}
-                formatter={(v) => `+${formatCurrency(v)}`}
+                formatter={(v) => `+${formatTl(v)}`}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
