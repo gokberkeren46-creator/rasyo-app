@@ -68,8 +68,170 @@ async function fetchGoogleFinancePair(base, quote) {
   }
 }
 
+async function fetchYahooFinanceChartPrice(symbol) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+      symbol
+    )}?interval=1m&range=1d&_=${Date.now()}`;
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      cache: 'no-store',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'application/json',
+      },
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const result = data && data.chart && Array.isArray(data.chart.result) ? data.chart.result[0] : null;
+    if (!result) return null;
+
+    const metaPrice = Number(result.meta && result.meta.regularMarketPrice);
+    if (Number.isFinite(metaPrice) && metaPrice > 0) {
+      return metaPrice;
+    }
+
+    const closes =
+      result.indicators &&
+      Array.isArray(result.indicators.quote) &&
+      result.indicators.quote[0] &&
+      Array.isArray(result.indicators.quote[0].close)
+        ? result.indicators.quote[0].close
+        : [];
+    for (let i = closes.length - 1; i >= 0; i -= 1) {
+      const val = Number(closes[i]);
+      if (Number.isFinite(val) && val > 0) {
+        return val;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchYahooFinanceRates() {
+  const [usdTryRes, usdAznRes, eurTryRes] = await Promise.allSettled([
+    fetchYahooFinanceChartPrice('TRY=X'),
+    fetchYahooFinanceChartPrice('AZN=X'),
+    fetchYahooFinanceChartPrice('EURTRY=X'),
+  ]);
+
+  const usdToTry = usdTryRes.status === 'fulfilled' ? usdTryRes.value : null;
+  const usdToAzn = usdAznRes.status === 'fulfilled' ? usdAznRes.value : null;
+  const eurToTry = eurTryRes.status === 'fulfilled' ? eurTryRes.value : null;
+
+  if (
+    Number.isFinite(usdToTry) &&
+    usdToTry > 1 &&
+    Number.isFinite(usdToAzn) &&
+    usdToAzn > 0.5
+  ) {
+    const aznToTry = Math.round((usdToTry / usdToAzn) * 10000) / 10000;
+    return {
+      aznToTry,
+      usdToTry: Math.round(usdToTry * 10000) / 10000,
+      eurToTry: Number.isFinite(eurToTry) && eurToTry > 1 ? Math.round(eurToTry * 10000) / 10000 : null,
+      source: 'Yahoo Finance (Canlı)',
+    };
+  }
+  return null;
+}
+
+async function fetchFawazAhmedRates() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const resp = await fetch(
+      `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/azn.json?t=${Date.now()}`,
+      { signal: controller.signal, cache: 'no-store' }
+    );
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const aznObj = data && typeof data.azn === 'object' ? data.azn : null;
+    if (!aznObj) return null;
+    const tryPerAzn = Number(aznObj.try);
+    const usdPerAzn = Number(aznObj.usd);
+    const eurPerAzn = Number(aznObj.eur);
+    if (!Number.isFinite(tryPerAzn) || tryPerAzn <= 1) return null;
+    return {
+      aznToTry: Math.round(tryPerAzn * 10000) / 10000,
+      usdToTry:
+        Number.isFinite(usdPerAzn) && usdPerAzn > 0
+          ? Math.round((tryPerAzn / usdPerAzn) * 10000) / 10000
+          : null,
+      eurToTry:
+        Number.isFinite(eurPerAzn) && eurPerAzn > 0
+          ? Math.round((tryPerAzn / eurPerAzn) * 10000) / 10000
+          : null,
+      source: 'FawazAhmed FX (Yedek)',
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchOpenErApiRates() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const resp = await fetch(`https://open.er-api.com/v6/latest/AZN?t=${Date.now()}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const ratesObj = data && typeof data.rates === 'object' ? data.rates : null;
+    if (!ratesObj) return null;
+    const tryPerAzn = Number(ratesObj.TRY);
+    const usdPerAzn = Number(ratesObj.USD);
+    const eurPerAzn = Number(ratesObj.EUR);
+    if (!Number.isFinite(tryPerAzn) || tryPerAzn <= 1) return null;
+    return {
+      aznToTry: Math.round(tryPerAzn * 10000) / 10000,
+      usdToTry:
+        Number.isFinite(usdPerAzn) && usdPerAzn > 0
+          ? Math.round((tryPerAzn / usdPerAzn) * 10000) / 10000
+          : null,
+      eurToTry:
+        Number.isFinite(eurPerAzn) && eurPerAzn > 0
+          ? Math.round((tryPerAzn / eurPerAzn) * 10000) / 10000
+          : null,
+      source: 'Open ER-API (Yedek)',
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchGoogleFinanceRates() {
   try {
+    // 1. Primary: Yahoo Finance (Live minute-by-minute TRY=X ÷ AZN=X)
+    const yahoo = await fetchYahooFinanceRates();
+    if (yahoo && yahoo.aznToTry > 1) {
+      return {
+        statusCode: 200,
+        payload: {
+          ok: true,
+          aznToTry: yahoo.aznToTry,
+          usdToTry: yahoo.usdToTry,
+          eurToTry: yahoo.eurToTry,
+          source: yahoo.source,
+          fetchedAt: new Date().toISOString(),
+        },
+      };
+    }
+
+    // 2. Fallback 1: Google Finance HTML
     const [aznRes, usdRes, eurRes] = await Promise.allSettled([
       fetchGoogleFinancePair('AZN', 'TRY'),
       fetchGoogleFinancePair('USD', 'TRY'),
@@ -80,25 +242,57 @@ async function fetchGoogleFinanceRates() {
     const usdToTry = usdRes.status === 'fulfilled' ? usdRes.value : null;
     const eurToTry = eurRes.status === 'fulfilled' ? eurRes.value : null;
 
-    if (!aznToTry) {
+    if (aznToTry && aznToTry > 1) {
       return {
-        statusCode: 502,
+        statusCode: 200,
         payload: {
-          ok: false,
-          error: 'Google Finans AZN-TRY verisi okunamadı.',
+          ok: true,
+          aznToTry,
+          usdToTry,
+          eurToTry,
+          source: 'Google Finans (Yedek)',
+          fetchedAt: new Date().toISOString(),
+        },
+      };
+    }
+
+    // 3. Fallback 2: FawazAhmed FX
+    const fawaz = await fetchFawazAhmedRates();
+    if (fawaz && fawaz.aznToTry > 1) {
+      return {
+        statusCode: 200,
+        payload: {
+          ok: true,
+          aznToTry: fawaz.aznToTry,
+          usdToTry: fawaz.usdToTry,
+          eurToTry: fawaz.eurToTry,
+          source: fawaz.source,
+          fetchedAt: new Date().toISOString(),
+        },
+      };
+    }
+
+    // 4. Fallback 3: Open ER-API
+    const erApi = await fetchOpenErApiRates();
+    if (erApi && erApi.aznToTry > 1) {
+      return {
+        statusCode: 200,
+        payload: {
+          ok: true,
+          aznToTry: erApi.aznToTry,
+          usdToTry: erApi.usdToTry,
+          eurToTry: erApi.eurToTry,
+          source: erApi.source,
+          fetchedAt: new Date().toISOString(),
         },
       };
     }
 
     return {
-      statusCode: 200,
+      statusCode: 502,
       payload: {
-        ok: true,
-        aznToTry,
-        usdToTry,
-        eurToTry,
-        source: 'Google Finans (Canlı)',
-        fetchedAt: new Date().toISOString(),
+        ok: false,
+        error: 'Canlı kur kaynaklarından (Yahoo, Google, FawazAhmed, Open ER-API) veri alınamadı.',
       },
     };
   } catch (err) {
@@ -106,7 +300,7 @@ async function fetchGoogleFinanceRates() {
       statusCode: 502,
       payload: {
         ok: false,
-        error: err instanceof Error ? err.message : 'Google Finans hatası',
+        error: err instanceof Error ? err.message : 'Canlı kur servisi hatası',
       },
     };
   }

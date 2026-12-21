@@ -1,11 +1,43 @@
-import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useFinance } from '../context/FinanceContext';
 import { getThemeColors } from '../theme/colors';
 import { formatCurrency, formatMonthLabel } from '../utils/installmentMath';
 import { formatWholeTry } from '../utils/portfolioApi';
 import { AnimatedNumber } from './AnimatedNumber';
+import { AnimatedCollapsible } from './MotionPrimitives';
 import { NavIcon } from './NavIcons';
+
+const HIDE_OVERALL_BALANCE_KEY = '@rasyo_hide_overall_balance_v1';
+let sharedHideOverallBalance = true;
+let sharedHideHydrated = false;
+const hideOverallListeners = new Set<(val: boolean) => void>();
+
+function setSharedHideOverallBalance(next: boolean) {
+  sharedHideOverallBalance = next;
+  hideOverallListeners.forEach((fn) => fn(next));
+  void AsyncStorage.setItem(HIDE_OVERALL_BALANCE_KEY, next ? '1' : '0').catch(() => {});
+}
+
+function hydrateSharedHideOverallBalance() {
+  if (sharedHideHydrated) return;
+  sharedHideHydrated = true;
+  void (async () => {
+    try {
+      const saved = await AsyncStorage.getItem(HIDE_OVERALL_BALANCE_KEY);
+      if (saved === '0') {
+        sharedHideOverallBalance = false;
+        hideOverallListeners.forEach((fn) => fn(false));
+      } else if (saved === '1') {
+        sharedHideOverallBalance = true;
+        hideOverallListeners.forEach((fn) => fn(true));
+      }
+    } catch {
+      // Ignore storage error
+    }
+  })();
+}
 
 interface LiveOverallBalanceCardProps {
   variant?: 'compact' | 'full';
@@ -26,6 +58,19 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
   const isWide = width >= 860;
   const { themeMode, liveOverallPosition, setActiveScreen } = useFinance();
   const colors = getThemeColors(themeMode);
+  const [hideOverallBalance, setHideOverallBalance] = useState<boolean>(sharedHideOverallBalance);
+
+  useEffect(() => {
+    hideOverallListeners.add(setHideOverallBalance);
+    hydrateSharedHideOverallBalance();
+    return () => {
+      hideOverallListeners.delete(setHideOverallBalance);
+    };
+  }, []);
+
+  const toggleHideOverallBalance = () => {
+    setSharedHideOverallBalance(!hideOverallBalance);
+  };
 
   const isPositive = liveOverallPosition.overallNet > 0;
   const isNegative = liveOverallPosition.overallNet < 0;
@@ -64,28 +109,63 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
             Genel Finansal Durum
           </Text>
           <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-            Ay seçiminden bağımsız anlık net pozisyon: portföy, mevcut nakit, bekleyen alacaklar ve
-            tüm kalan borçlar.
+            {hideOverallBalance
+              ? 'Detaylar gizli (açmak için tiki kaldır)'
+              : 'Ay seçiminden bağımsız anlık net pozisyon: portföy, mevcut nakit, bekleyen alacaklar ve tüm kalan borçlar.'}
           </Text>
         </View>
 
-        <Pressable
-          onPress={onOpenHistory}
-          style={({ pressed }) => [
-            styles.historyBtn,
-            {
-              backgroundColor: pressed ? colors.surfaceElevated : 'transparent',
-              borderColor: colors.borderStrong,
-            },
-          ]}
-        >
-          <NavIcon name="history" size={15} color={colors.textSecondary} />
-          <Text style={[styles.historyBtnText, { color: colors.text }]}>
-            Geçmiş ve Değişimler
-          </Text>
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={toggleHideOverallBalance}
+            style={({ pressed }) => [
+              styles.hideToggleBtn,
+              {
+                backgroundColor: hideOverallBalance
+                  ? colors.primarySoft
+                  : colors.surfaceElevated,
+                borderColor: hideOverallBalance ? colors.primary : colors.borderStrong,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.hideCheckbox,
+                {
+                  backgroundColor: hideOverallBalance ? colors.primary : 'transparent',
+                  borderColor: hideOverallBalance ? colors.primary : colors.textMuted,
+                },
+              ]}
+            >
+              {hideOverallBalance && (
+                <Text style={[styles.hideCheckMark, { color: colors.primaryText }]}>✓</Text>
+              )}
+            </View>
+            <Text style={[styles.hideToggleText, { color: colors.text }]}>
+              Durumu Gizle
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenHistory}
+            style={({ pressed }) => [
+              styles.historyBtn,
+              {
+                backgroundColor: pressed ? colors.surfaceElevated : 'transparent',
+                borderColor: colors.borderStrong,
+              },
+            ]}
+          >
+            <NavIcon name="history" size={15} color={colors.textSecondary} />
+            <Text style={[styles.historyBtnText, { color: colors.text }]}>
+              Geçmiş ve Değişimler
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
+      <AnimatedCollapsible expanded={!hideOverallBalance} style={{ gap: 16 }}>
       {/* Primary Net Figure */}
       <View style={[styles.netBand, { borderTopColor: colors.border }]}>
         <View style={styles.netLeft}>
@@ -288,6 +368,7 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
           </View>
         </View>
       )}
+      </AnimatedCollapsible>
     </View>
   );
 };
@@ -326,6 +407,38 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13.5,
     lineHeight: 20,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  hideToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  hideCheckbox: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hideCheckMark: {
+    fontSize: 11,
+    fontWeight: '800',
+    lineHeight: 13,
+  },
+  hideToggleText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   historyBtn: {
     flexDirection: 'row',

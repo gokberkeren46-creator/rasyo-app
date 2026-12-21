@@ -779,6 +779,7 @@ export const IncomeScreen: React.FC = () => {
   const [forecastSpan, setForecastSpan] = useState<ForecastSpan>(6);
   const [forecastOffset, setForecastOffset] = useState<number>(0);
   const [hideForecastDetails, setHideForecastDetails] = useState<boolean>(true);
+  const [hideNetBalanceDetails, setHideNetBalanceDetails] = useState<boolean>(true);
   const [customStartMonth, setCustomStartMonth] = useState<string>(selectedMonth);
   const [customEndMonth, setCustomEndMonth] = useState<string>(
     addMonths(selectedMonth, 3)
@@ -799,9 +800,14 @@ export const IncomeScreen: React.FC = () => {
   useEffect(() => {
     void (async () => {
       try {
-        const saved = await AsyncStorage.getItem('@rasyo_hide_forecast_v1');
-        if (saved === '0') setHideForecastDetails(false);
-        else if (saved === '1') setHideForecastDetails(true);
+        const [savedForecast, savedNetBalance] = await Promise.all([
+          AsyncStorage.getItem('@rasyo_hide_forecast_v1'),
+          AsyncStorage.getItem('@rasyo_hide_net_balance_v1'),
+        ]);
+        if (savedForecast === '0') setHideForecastDetails(false);
+        else if (savedForecast === '1') setHideForecastDetails(true);
+        if (savedNetBalance === '0') setHideNetBalanceDetails(false);
+        else if (savedNetBalance === '1') setHideNetBalanceDetails(true);
       } catch {
         // Ignore storage read error
       }
@@ -817,6 +823,14 @@ export const IncomeScreen: React.FC = () => {
     setHideForecastDetails((prev) => {
       const next = !prev;
       void AsyncStorage.setItem('@rasyo_hide_forecast_v1', next ? '1' : '0').catch(() => {});
+      return next;
+    });
+  };
+
+  const toggleHideNetBalanceDetails = () => {
+    setHideNetBalanceDetails((prev) => {
+      const next = !prev;
+      void AsyncStorage.setItem('@rasyo_hide_net_balance_v1', next ? '1' : '0').catch(() => {});
       return next;
     });
   };
@@ -1058,120 +1072,161 @@ export const IncomeScreen: React.FC = () => {
             <Text style={[styles.heroLabel, { color: colors.textMuted }]}>
               ⚖️ Net Aylık Denge (Gelir − Ödeme Yükü)
             </Text>
-            <Text style={[styles.heroNetAmount, { color: netColor }]}>
-              {net > 0 ? `+${formatCurrency(net)}` : formatCurrency(net)}
-            </Text>
+            {hideNetBalanceDetails && (
+              <Text style={[styles.sectionHint, { color: colors.textMuted }]}>
+                Detaylar gizli (açmak için tiki kaldır)
+              </Text>
+            )}
           </View>
 
-          <View
-            style={[
-              styles.statusPill,
+          <Pressable
+            onPress={toggleHideNetBalanceDetails}
+            style={({ pressed }) => [
+              styles.forecastHideToggle,
               {
-                backgroundColor:
-                  net > 0
-                    ? colors.successSoft
-                    : net < 0
-                      ? colors.dangerSoft
-                      : colors.surfaceElevated,
+                backgroundColor: hideNetBalanceDetails
+                  ? colors.primarySoft
+                  : colors.surfaceElevated,
+                borderColor: hideNetBalanceDetails ? colors.primary : colors.borderStrong,
+                opacity: pressed ? 0.8 : 1,
               },
             ]}
           >
-            <Text
+            <View
               style={[
-                styles.statusPillText,
+                styles.forecastCheckbox,
                 {
-                  color:
-                    net > 0
-                      ? colors.success
-                      : net < 0
-                        ? colors.danger
-                        : colors.textSecondary,
+                  backgroundColor: hideNetBalanceDetails ? colors.primary : 'transparent',
+                  borderColor: hideNetBalanceDetails ? colors.primary : colors.textMuted,
                 },
               ]}
             >
-              {net > 0
-                ? `✨ +${formatCurrency(net)} Net Fazla (%${monthlyIncomeSummary.savingsRatePercent} Tasarruf)`
-                : net < 0
-                  ? `⚠️ ${formatCurrency(net)} Bütçe Açığı`
-                  : '⚖️ Gelir ve Gider Dengede (0 ₺)'}
+              {hideNetBalanceDetails && (
+                <Text style={[styles.forecastCheckMark, { color: colors.primaryText }]}>✓</Text>
+              )}
+            </View>
+            <Text style={[styles.forecastHideText, { color: colors.text }]}>
+              Dengeyi Gizle
             </Text>
-          </View>
+          </Pressable>
         </View>
 
-        {/* Income vs Expense Allocation Bar */}
-        <View style={styles.allocationBlock}>
-          <View style={[styles.allocTrack, { backgroundColor: colors.surfaceMuted }]}>
-            {expenseBarPct > 0 && (
-              <AnimatedProgressBar
-                percent={expenseBarPct}
-                color={
-                  monthlyIncomeSummary.expenseToIncomeRatio > 100
-                    ? colors.danger
-                    : colors.warning
-                }
-                borderRadius={0}
-              />
-            )}
-            {netBarPct > 0 && (
-              <AnimatedProgressBar
-                percent={netBarPct}
-                color={colors.success}
-                borderRadius={0}
-              />
-            )}
+        <AnimatedCollapsible expanded={!hideNetBalanceDetails} style={{ gap: 16 }}>
+          <View style={styles.heroTopRow}>
+            <Text style={[styles.heroNetAmount, { color: netColor }]}>
+              {net > 0 ? `+${formatCurrency(net)}` : formatCurrency(net)}
+            </Text>
+
+            <View
+              style={[
+                styles.statusPill,
+                {
+                  backgroundColor:
+                    net > 0
+                      ? colors.successSoft
+                      : net < 0
+                        ? colors.dangerSoft
+                        : colors.surfaceElevated,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusPillText,
+                  {
+                    color:
+                      net > 0
+                        ? colors.success
+                        : net < 0
+                          ? colors.danger
+                          : colors.textSecondary,
+                  },
+                ]}
+              >
+                {net > 0
+                  ? `✨ +${formatCurrency(net)} Net Fazla (%${monthlyIncomeSummary.savingsRatePercent} Tasarruf)`
+                  : net < 0
+                    ? `⚠️ ${formatCurrency(net)} Bütçe Açığı`
+                    : '⚖️ Gelir ve Gider Dengede (0 ₺)'}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.allocLabelsRow}>
-            <Text style={[styles.allocLabelText, { color: colors.textSecondary }]}>
-              💸 Taksit & Ödemeler: %{monthlyIncomeSummary.expenseToIncomeRatio}
-            </Text>
-            <Text style={[styles.allocLabelText, { color: colors.success }]}>
-              🏦 Cebe Kalan Net: %{monthlyIncomeSummary.savingsRatePercent}
-            </Text>
-          </View>
-        </View>
+          {/* Income vs Expense Allocation Bar */}
+          <View style={styles.allocationBlock}>
+            <View style={[styles.allocTrack, { backgroundColor: colors.surfaceMuted }]}>
+              {expenseBarPct > 0 && (
+                <AnimatedProgressBar
+                  percent={expenseBarPct}
+                  color={
+                    monthlyIncomeSummary.expenseToIncomeRatio > 100
+                      ? colors.danger
+                      : colors.warning
+                  }
+                  borderRadius={0}
+                />
+              )}
+              {netBarPct > 0 && (
+                <AnimatedProgressBar
+                  percent={netBarPct}
+                  color={colors.success}
+                  borderRadius={0}
+                />
+              )}
+            </View>
 
-        {/* 4-Box KPI Strip */}
-        <View style={[styles.kpiStrip, { borderTopColor: colors.border }]}>
-          <View style={styles.kpiBox}>
-            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
-              💵 Bu Ay Toplam Gelir
-            </Text>
-            <Text style={[styles.kpiValue, { color: colors.success }]}>
-              {formatCurrency(monthlyIncomeSummary.totalIncome)}
-            </Text>
-          </View>
-
-          <View style={styles.kpiBox}>
-            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
-              ✅ Hesaba Yatan Gelir
-            </Text>
-            <Text style={[styles.kpiValue, { color: colors.text }]}>
-              {formatCurrency(monthlyIncomeSummary.receivedIncome)}
-            </Text>
-            <Text style={[styles.kpiSub, { color: colors.textMuted }]}>
-              {monthlyIncomeSummary.receivedCount}/{monthlyIncomeSummary.activeCount} yattı
-            </Text>
-          </View>
-
-          <View style={styles.kpiBox}>
-            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
-              🧾 Bu Ay Ödeme Yükü
-            </Text>
-            <Text style={[styles.kpiValue, { color: colors.warning }]}>
-              {formatCurrency(monthlySummary.totalDue)}
-            </Text>
+            <View style={styles.allocLabelsRow}>
+              <Text style={[styles.allocLabelText, { color: colors.textSecondary }]}>
+                💸 Taksit & Ödemeler: %{monthlyIncomeSummary.expenseToIncomeRatio}
+              </Text>
+              <Text style={[styles.allocLabelText, { color: colors.success }]}>
+                🏦 Cebe Kalan Net: %{monthlyIncomeSummary.savingsRatePercent}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.kpiBox}>
-            <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
-              💎 Eldeki Gerçek Nakit (Yatan − Ödenen)
-            </Text>
-            <Text style={[styles.kpiValue, { color: colors.accent }]}>
-              {formatCurrency(monthlyIncomeSummary.realCashOnHand)}
-            </Text>
+          {/* 4-Box KPI Strip */}
+          <View style={[styles.kpiStrip, { borderTopColor: colors.border }]}>
+            <View style={styles.kpiBox}>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+                💵 Bu Ay Toplam Gelir
+              </Text>
+              <Text style={[styles.kpiValue, { color: colors.success }]}>
+                {formatCurrency(monthlyIncomeSummary.totalIncome)}
+              </Text>
+            </View>
+
+            <View style={styles.kpiBox}>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+                ✅ Hesaba Yatan Gelir
+              </Text>
+              <Text style={[styles.kpiValue, { color: colors.text }]}>
+                {formatCurrency(monthlyIncomeSummary.receivedIncome)}
+              </Text>
+              <Text style={[styles.kpiSub, { color: colors.textMuted }]}>
+                {monthlyIncomeSummary.receivedCount}/{monthlyIncomeSummary.activeCount} yattı
+              </Text>
+            </View>
+
+            <View style={styles.kpiBox}>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+                🧾 Bu Ay Ödeme Yükü
+              </Text>
+              <Text style={[styles.kpiValue, { color: colors.warning }]}>
+                {formatCurrency(monthlySummary.totalDue)}
+              </Text>
+            </View>
+
+            <View style={styles.kpiBox}>
+              <Text style={[styles.kpiLabel, { color: colors.textMuted }]}>
+                💎 Eldeki Gerçek Nakit (Yatan − Ödenen)
+              </Text>
+              <Text style={[styles.kpiValue, { color: colors.accent }]}>
+                {formatCurrency(monthlyIncomeSummary.realCashOnHand)}
+              </Text>
+            </View>
           </View>
-        </View>
+        </AnimatedCollapsible>
       </View>
 
       {/* Live AZN / TRY Exchange Rate Strip */}
@@ -1231,7 +1286,7 @@ export const IncomeScreen: React.FC = () => {
 
             <Pressable
               onPress={() =>
-                void Linking.openURL('https://www.google.com/finance/quote/AZN-TRY')
+                void Linking.openURL('https://finance.yahoo.com/quote/TRY=X')
               }
               style={[
                 styles.fxActionBtn,
@@ -1242,7 +1297,7 @@ export const IncomeScreen: React.FC = () => {
               ]}
             >
               <Text style={[styles.fxActionBtnText, { color: colors.textSecondary }]}>
-                🔗 Google Finans
+                🔗 Yahoo Finans
               </Text>
             </Pressable>
 

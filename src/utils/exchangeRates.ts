@@ -156,10 +156,90 @@ function getConfiguredApiBaseUrl(): string | null {
   return raw.replace(/\/+$/, '');
 }
 
+async function fetchYahooFinanceChartPrice(symbol: string): Promise<number | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const resp = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+        symbol
+      )}?interval=1m&range=1d&_=${Date.now()}`,
+      {
+        signal: controller.signal,
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          'User-Agent':
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+        },
+      }
+    );
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as {
+      chart?: {
+        result?: {
+          meta?: { regularMarketPrice?: number };
+          indicators?: { quote?: { close?: (number | null)[] }[] };
+        }[];
+      };
+    };
+    const result = data.chart?.result?.[0];
+    if (!result) return null;
+
+    const metaPrice = Number(result.meta?.regularMarketPrice);
+    if (Number.isFinite(metaPrice) && metaPrice > 0) {
+      return metaPrice;
+    }
+
+    const closes = result.indicators?.quote?.[0]?.close ?? [];
+    for (let i = closes.length - 1; i >= 0; i -= 1) {
+      const val = Number(closes[i]);
+      if (Number.isFinite(val) && val > 0) {
+        return val;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function tryYahooFinanceRates(): Promise<{
+  aznToTry: number;
+  usdToTry: number | null;
+  eurToTry: number | null;
+  source: string;
+  fetchedAt?: string;
+} | null> {
+  const [usdTryRes, usdAznRes, eurTryRes] = await Promise.allSettled([
+    fetchYahooFinanceChartPrice('TRY=X'),
+    fetchYahooFinanceChartPrice('AZN=X'),
+    fetchYahooFinanceChartPrice('EURTRY=X'),
+  ]);
+
+  const usdToTry = usdTryRes.status === 'fulfilled' ? usdTryRes.value : null;
+  const usdToAzn = usdAznRes.status === 'fulfilled' ? usdAznRes.value : null;
+  const eurToTry = eurTryRes.status === 'fulfilled' ? eurTryRes.value : null;
+
+  if (usdToTry && usdToTry > 1 && usdToAzn && usdToAzn > 0.5) {
+    return {
+      aznToTry: Math.round((usdToTry / usdToAzn) * 10000) / 10000,
+      usdToTry: Math.round(usdToTry * 10000) / 10000,
+      eurToTry: eurToTry && eurToTry > 1 ? Math.round(eurToTry * 10000) / 10000 : null,
+      source: 'Yahoo Finance (Canlı)',
+      fetchedAt: new Date().toISOString(),
+    };
+  }
+  return null;
+}
+
 async function fetchGoogleFinanceFromProxy(baseUrl: string): Promise<{
   aznToTry: number;
   usdToTry: number | null;
   eurToTry: number | null;
+  source: string;
   fetchedAt?: string;
 } | null> {
   const data = await fetchJsonWithTimeout(
@@ -173,22 +253,43 @@ async function fetchGoogleFinanceFromProxy(baseUrl: string): Promise<{
         typeof data.usdToTry === 'number' && data.usdToTry > 1 ? data.usdToTry : null,
       eurToTry:
         typeof data.eurToTry === 'number' && data.eurToTry > 1 ? data.eurToTry : null,
+      source:
+        typeof data.source === 'string' && data.source.trim().length > 0
+          ? data.source.trim()
+          : 'Yahoo Finance (Canlı)',
       fetchedAt: typeof data.fetchedAt === 'string' ? data.fetchedAt : undefined,
     };
   }
   return null;
 }
 
-async function tryGoogleFinanceRates(): Promise<{
+async function tryPrimaryExchangeRates(): Promise<{
   aznToTry: number;
   usdToTry: number | null;
   eurToTry: number | null;
+  source: string;
   fetchedAt?: string;
 } | null> {
   if (Platform.OS === 'web') {
     return fetchGoogleFinanceFromProxy('');
   }
 
+  // 1. Native primary: Yahoo Finance live chart JSON
+  const yahooRates = await tryYahooFinanceRates();
+  if (yahooRates && yahooRates.aznToTry > 1) {
+    return yahooRates;
+  }
+
+  // 2. Vercel server proxy (Yahoo -> Google -> FawazAhmed -> Open ER-API)
+  const apiBaseUrl = getConfiguredApiBaseUrl();
+  if (apiBaseUrl) {
+    const proxied = await fetchGoogleFinanceFromProxy(apiBaseUrl);
+    if (proxied && proxied.aznToTry > 1) {
+      return proxied;
+    }
+  }
+
+  // 3. Direct Google Finance HTML fallback on native
   const [aznRes, usdRes, eurRes] = await Promise.allSettled([
     fetchNativeGoogleFinancePair('AZN', 'TRY'),
     fetchNativeGoogleFinancePair('USD', 'TRY'),
@@ -200,14 +301,11 @@ async function tryGoogleFinanceRates(): Promise<{
       aznToTry,
       usdToTry: usdRes.status === 'fulfilled' ? usdRes.value : null,
       eurToTry: eurRes.status === 'fulfilled' ? eurRes.value : null,
+      source: 'Google Finans (Yedek)',
       fetchedAt: new Date().toISOString(),
     };
   }
 
-  const apiBaseUrl = getConfiguredApiBaseUrl();
-  if (apiBaseUrl) {
-    return fetchGoogleFinanceFromProxy(apiBaseUrl);
-  }
   return null;
 }
 
@@ -215,6 +313,7 @@ async function fetchFallbackCrossRates(): Promise<{
   aznToTry: number;
   usdToTry: number;
   eurToTry: number;
+  source: string;
 } | null> {
   const ts = Date.now();
 
@@ -237,6 +336,7 @@ async function fetchFallbackCrossRates(): Promise<{
           Number.isFinite(eurPerAzn) && eurPerAzn > 0
             ? Math.round((tryPerAzn / eurPerAzn) * 10000) / 10000
             : DEFAULT_EXCHANGE_RATES.eurToTry,
+        source: 'FawazAhmed FX (Yedek)',
       };
     }
   }
@@ -258,6 +358,7 @@ async function fetchFallbackCrossRates(): Promise<{
           Number.isFinite(eurPerAzn) && eurPerAzn > 0
             ? Math.round((tryPerAzn / eurPerAzn) * 10000) / 10000
             : DEFAULT_EXCHANGE_RATES.eurToTry,
+        source: 'Open ER-API (Yedek)',
       };
     }
   }
@@ -281,6 +382,7 @@ async function fetchFallbackCrossRates(): Promise<{
           Number.isFinite(eurPerAzn) && eurPerAzn > 0
             ? Math.round((tryPerAzn / eurPerAzn) * 10000) / 10000
             : DEFAULT_EXCHANGE_RATES.eurToTry,
+        source: 'ExchangeRate API (Yedek)',
       };
     }
   }
@@ -289,29 +391,29 @@ async function fetchFallbackCrossRates(): Promise<{
 }
 
 export async function fetchLiveExchangeRates(): Promise<ExchangeRatesState | null> {
-  const googleRates = await tryGoogleFinanceRates();
+  const primaryRates = await tryPrimaryExchangeRates();
 
-  if (googleRates) {
-    if (googleRates.usdToTry && googleRates.eurToTry) {
+  if (primaryRates) {
+    if (primaryRates.usdToTry && primaryRates.eurToTry) {
       return {
-        aznToTry: googleRates.aznToTry,
-        usdToTry: googleRates.usdToTry,
-        eurToTry: googleRates.eurToTry,
-        updatedAt: googleRates.fetchedAt ?? new Date().toISOString(),
-        source: 'Google Finans (Canlı)',
+        aznToTry: primaryRates.aznToTry,
+        usdToTry: primaryRates.usdToTry,
+        eurToTry: primaryRates.eurToTry,
+        updatedAt: primaryRates.fetchedAt ?? new Date().toISOString(),
+        source: primaryRates.source,
         isManualAznRate: false,
       };
     }
 
     const supplement = await fetchFallbackCrossRates();
     return {
-      aznToTry: googleRates.aznToTry,
+      aznToTry: primaryRates.aznToTry,
       usdToTry:
-        googleRates.usdToTry ?? supplement?.usdToTry ?? DEFAULT_EXCHANGE_RATES.usdToTry,
+        primaryRates.usdToTry ?? supplement?.usdToTry ?? DEFAULT_EXCHANGE_RATES.usdToTry,
       eurToTry:
-        googleRates.eurToTry ?? supplement?.eurToTry ?? DEFAULT_EXCHANGE_RATES.eurToTry,
-      updatedAt: googleRates.fetchedAt ?? new Date().toISOString(),
-      source: 'Google Finans (Canlı)',
+        primaryRates.eurToTry ?? supplement?.eurToTry ?? DEFAULT_EXCHANGE_RATES.eurToTry,
+      updatedAt: primaryRates.fetchedAt ?? new Date().toISOString(),
+      source: primaryRates.source,
       isManualAznRate: false,
     };
   }
@@ -319,9 +421,11 @@ export async function fetchLiveExchangeRates(): Promise<ExchangeRatesState | nul
   const fallback = await fetchFallbackCrossRates();
   if (fallback) {
     return {
-      ...fallback,
+      aznToTry: fallback.aznToTry,
+      usdToTry: fallback.usdToTry,
+      eurToTry: fallback.eurToTry,
       updatedAt: new Date().toISOString(),
-      source: 'Canlı FX Kuru (Yedek)',
+      source: fallback.source,
       isManualAznRate: false,
     };
   }
