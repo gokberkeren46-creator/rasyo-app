@@ -1060,6 +1060,12 @@ export const IncomeScreen: React.FC = () => {
         </View>
       </View>
 
+      {/* Overall Balance Sheet Card (Always-live, month-independent) */}
+      <LiveOverallBalanceCard
+        variant="full"
+        onOpenHistory={() => setHistoryModalVisible(true)}
+      />
+
       {/* Hero "Net Finansal Denge" Card */}
       <View
         style={[
@@ -1381,12 +1387,6 @@ export const IncomeScreen: React.FC = () => {
       {/* Quick AZN (Manat) Sale Calculator & standalone Profit Ledger right beneath live AZN rate bar */}
       <ManatSaleCalculatorCard />
       <ManatProfitLedgerCard />
-
-      {/* Overall Balance Sheet Card (Always-live, month-independent) */}
-      <LiveOverallBalanceCard
-        variant="full"
-        onOpenHistory={() => setHistoryModalVisible(true)}
-      />
 
       {/* Sliding Multi-Month & Custom Range Cashflow Forecast Panel */}
       <View
