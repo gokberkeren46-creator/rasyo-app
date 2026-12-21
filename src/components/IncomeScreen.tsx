@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -46,6 +47,7 @@ import { CurrencyFlagIcon } from './CurrencyFlagIcon';
 import { LiveOverallBalanceCard } from './LiveOverallBalanceCard';
 import { ManatProfitLedgerCard } from './ManatProfitLedgerCard';
 import { ManatSaleCalculatorCard } from './ManatSaleCalculatorCard';
+import { AnimatedCollapsible, AnimatedProgressBar } from './MotionPrimitives';
 import { MonthNavigator } from './MonthNavigator';
 
 type ForecastSpan = 2 | 3 | 6 | 9 | 12;
@@ -776,6 +778,7 @@ export const IncomeScreen: React.FC = () => {
   const [forecastMode, setForecastMode] = useState<'preset' | 'custom'>('preset');
   const [forecastSpan, setForecastSpan] = useState<ForecastSpan>(6);
   const [forecastOffset, setForecastOffset] = useState<number>(0);
+  const [hideForecastDetails, setHideForecastDetails] = useState<boolean>(true);
   const [customStartMonth, setCustomStartMonth] = useState<string>(selectedMonth);
   const [customEndMonth, setCustomEndMonth] = useState<string>(
     addMonths(selectedMonth, 3)
@@ -794,12 +797,29 @@ export const IncomeScreen: React.FC = () => {
   const fxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    void (async () => {
+      try {
+        const saved = await AsyncStorage.getItem('@rasyo_hide_forecast_v1');
+        if (saved === '0') setHideForecastDetails(false);
+        else if (saved === '1') setHideForecastDetails(true);
+      } catch {
+        // Ignore storage read error
+      }
+    })();
     return () => {
       if (fxTimerRef.current) {
         clearTimeout(fxTimerRef.current);
       }
     };
   }, []);
+
+  const toggleHideForecastDetails = () => {
+    setHideForecastDetails((prev) => {
+      const next = !prev;
+      void AsyncStorage.setItem('@rasyo_hide_forecast_v1', next ? '1' : '0').catch(() => {});
+      return next;
+    });
+  };
 
   const handleRefreshRates = async () => {
     setFxFeedback(null);
@@ -1082,28 +1102,21 @@ export const IncomeScreen: React.FC = () => {
         <View style={styles.allocationBlock}>
           <View style={[styles.allocTrack, { backgroundColor: colors.surfaceMuted }]}>
             {expenseBarPct > 0 && (
-              <View
-                style={[
-                  styles.allocSegment,
-                  {
-                    width: `${expenseBarPct}%`,
-                    backgroundColor:
-                      monthlyIncomeSummary.expenseToIncomeRatio > 100
-                        ? colors.danger
-                        : colors.warning,
-                  },
-                ]}
+              <AnimatedProgressBar
+                percent={expenseBarPct}
+                color={
+                  monthlyIncomeSummary.expenseToIncomeRatio > 100
+                    ? colors.danger
+                    : colors.warning
+                }
+                borderRadius={0}
               />
             )}
             {netBarPct > 0 && (
-              <View
-                style={[
-                  styles.allocSegment,
-                  {
-                    width: `${netBarPct}%`,
-                    backgroundColor: colors.success,
-                  },
-                ]}
+              <AnimatedProgressBar
+                percent={netBarPct}
+                color={colors.success}
+                borderRadius={0}
               />
             )}
           </View>
@@ -1336,10 +1349,46 @@ export const IncomeScreen: React.FC = () => {
             </Text>
             <Text style={[styles.sectionHint, { color: colors.textMuted }]}>
               {formatMonthLabel(forecastWindow.firstMonth, true)} –{' '}
-              {formatMonthLabel(forecastWindow.lastMonth, true)} • Aya dokunarak dönemi seçebilirsin
+              {formatMonthLabel(forecastWindow.lastMonth, true)}
+              {hideForecastDetails
+                ? ' • Detaylar gizli (açmak için tiki kaldır)'
+                : ' • Aya dokunarak dönemi seçebilirsin'}
             </Text>
           </View>
 
+          <Pressable
+            onPress={toggleHideForecastDetails}
+            style={({ pressed }) => [
+              styles.forecastHideToggle,
+              {
+                backgroundColor: hideForecastDetails
+                  ? colors.primarySoft
+                  : colors.surfaceElevated,
+                borderColor: hideForecastDetails ? colors.primary : colors.borderStrong,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.forecastCheckbox,
+                {
+                  backgroundColor: hideForecastDetails ? colors.primary : 'transparent',
+                  borderColor: hideForecastDetails ? colors.primary : colors.textMuted,
+                },
+              ]}
+            >
+              {hideForecastDetails && (
+                <Text style={[styles.forecastCheckMark, { color: colors.primaryText }]}>✓</Text>
+              )}
+            </View>
+            <Text style={[styles.forecastHideText, { color: colors.text }]}>
+              Tahmini Gizle
+            </Text>
+          </Pressable>
+        </View>
+
+        <AnimatedCollapsible expanded={!hideForecastDetails} style={{ gap: 12 }}>
           <View style={styles.forecastControlsRow}>
             {/* Horizon Span Selector (2 / 3 / 6 / 9 / 12 Ay + Özel Aralık) */}
             <View style={styles.spanPillsGroup}>
@@ -1456,7 +1505,6 @@ export const IncomeScreen: React.FC = () => {
               </View>
             )}
           </View>
-        </View>
 
         {/* Custom Start -> End Month Range Bar */}
         {forecastMode === 'custom' && (
@@ -1610,7 +1658,8 @@ export const IncomeScreen: React.FC = () => {
               </Pressable>
             );
           })}
-        </View>
+          </View>
+        </AnimatedCollapsible>
 
         {/* Period Cumulative Total Strip */}
         <View
@@ -3069,5 +3118,32 @@ const styles = StyleSheet.create({
   adjustBtnText: {
     fontSize: 11.5,
     fontWeight: '800',
+  },
+  forecastHideToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignSelf: 'flex-start',
+  },
+  forecastCheckbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  forecastCheckMark: {
+    fontSize: 11,
+    fontWeight: '900',
+    lineHeight: 13,
+  },
+  forecastHideText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });

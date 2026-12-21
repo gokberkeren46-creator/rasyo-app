@@ -18,6 +18,7 @@ import {
 import {
   addMonths,
   formatCurrency,
+  formatDayOfMonthTr,
   formatMonthLabel,
   getCurrentMonthKey,
   getMonthProjection,
@@ -31,6 +32,7 @@ import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { BankLogo, CardNetworkBadge, resolveCardBranding } from './BankBrandLogos';
 import { CardQuickViewModal } from './CardQuickViewModal';
 import { LiveOverallBalanceCard } from './LiveOverallBalanceCard';
+import { AnimatedProgressBar, StaggerCard } from './MotionPrimitives';
 import { MonthNavigator } from './MonthNavigator';
 
 interface HubScreenProps {
@@ -203,12 +205,15 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
       </View>
 
       {/* Always-live Genel Bilanço (month-independent) */}
-      <LiveOverallBalanceCard
-        variant="compact"
-        onOpenHistory={() => setHistoryModalVisible(true)}
-      />
+      <StaggerCard index={0}>
+        <LiveOverallBalanceCard
+          variant="compact"
+          onOpenHistory={() => setHistoryModalVisible(true)}
+        />
+      </StaggerCard>
 
       {/* Hero Financial Summary Card */}
+      <StaggerCard index={1}>
       <View
         style={[
           styles.heroCard,
@@ -243,17 +248,13 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
               <View
                 style={[styles.progressTrack, { backgroundColor: colors.surfaceMuted }]}
               >
-                <View
-                  style={[
-                    styles.progressFill,
-                    {
-                      backgroundColor:
-                        monthlySummary.completionPercent === 100
-                          ? colors.success
-                          : colors.primary,
-                      width: `${monthlySummary.completionPercent}%`,
-                    },
-                  ]}
+                <AnimatedProgressBar
+                  percent={monthlySummary.completionPercent}
+                  color={
+                    monthlySummary.completionPercent === 100
+                      ? colors.success
+                      : colors.primary
+                  }
                 />
               </View>
               <Text style={[styles.progressPctText, { color: colors.textSecondary }]}>
@@ -385,6 +386,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
           </Pressable>
         </View>
       </View>
+      </StaggerCard>
 
       {/* Two-Column Bottom Section on Wide Screens: 10-Month Projection + Pending Payments */}
       <View style={[styles.bottomColumns, isWide && styles.bottomColumnsWide]}>
@@ -652,7 +654,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
                                   : `${daysLeft} GÜN KALDI`
                                 : isWeekendPostponed
                                   ? `${dueInfo.formattedEffectiveShort.toUpperCase()} PZT`
-                                  : `AYIN ${snap.item.dueDay}'İ`}
+                                  : `AYIN ${formatDayOfMonthTr(snap.item.dueDay).toUpperCase()}`}
                             </Text>
                           </View>
                         )}
@@ -677,7 +679,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
                           {isWeekendPostponed
                             ? `Son Ödeme: ${dueInfo.formattedEffectiveShort} Pzt`
                             : snap.item.dueNote ||
-                              `${snap.item.isLoan ? 'Ödeme Günü' : 'Son Ödeme'}: Ayın ${snap.item.dueDay}'i`}
+                              `${snap.item.isLoan ? 'Ödeme Günü' : 'Son Ödeme'}: Ayın ${formatDayOfMonthTr(snap.item.dueDay)}`}
                           {isViewingCurrentMonth && !isNearest
                             ? ` (${daysLeft} gün kaldı)`
                             : ''}
@@ -689,7 +691,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
                           <Text
                             style={[styles.weekendShiftNote, { color: colors.accent }]}
                           >
-                            ↪ Ayın {dueInfo.originalDay}&apos;i ({dueInfo.originalWeekdayLabel}
+                            ↪ Ayın {formatDayOfMonthTr(dueInfo.originalDay)} ({dueInfo.originalWeekdayLabel}
                             ) hafta sonuna denk geldiği için ilk iş gününe ertelendi
                           </Text>
                         )}
@@ -846,7 +848,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
                         { color: isFreshest ? colors.success : cardPalette.accent },
                       ]}
                     >
-                      🧾 Kesim: Ayın {card.statementDay}&apos;i
+                      🧾 Kesim: Ayın {formatDayOfMonthTr(card.statementDay!)}
                     </Text>
                     <View
                       style={[
@@ -873,7 +875,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
 
                   <Text style={[styles.recentCardMeta, { color: colors.textMuted }]}>
                     ⏳ Yeni kesime {recency.nextStatementDaysLeft} gün • 📅 Son Ödeme: Ayın{' '}
-                    {card.dueDay}&apos;i
+                    {formatDayOfMonthTr(card.dueDay)}
                   </Text>
                 </Pressable>
               );

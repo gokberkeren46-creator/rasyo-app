@@ -655,6 +655,89 @@ function makeClampedDayUtc(year: number, monthIndex: number, targetDay: number):
  * Returns how many days ago the card's last statement closed and
  * how many days remain until its next statement cut-off.
  */
+/**
+ * Formats a Turkish day-of-month with proper vowel harmony suffix:
+ * e.g. 1 -> "1'i", 2 -> "2'si", 3 -> "3'ü", 4 -> "4'ü", 6 -> "6'sı", 9 -> "9'u", 30 -> "30'u".
+ */
+export function formatDayOfMonthTr(day: number): string {
+  const safeDay = Math.min(31, Math.max(1, Math.round(day) || 1));
+  if (safeDay === 10 || safeDay === 30) return `${safeDay}'u`;
+  if (safeDay === 20) return `${safeDay}'si`;
+  const ones = safeDay % 10;
+  switch (ones) {
+    case 1:
+    case 5:
+    case 8:
+      return `${safeDay}'i`;
+    case 2:
+    case 7:
+      return `${safeDay}'si`;
+    case 3:
+    case 4:
+      return `${safeDay}'ü`;
+    case 6:
+      return `${safeDay}'sı`;
+    case 9:
+      return `${safeDay}'u`;
+    default:
+      return `${safeDay}'i`;
+  }
+}
+
+/**
+ * Shifts all stored month keys (`startMonth`, `monthlyAmounts`, `paidMonths`,
+ * `subEntries[].months`) by `deltaMonths` when a card's `getCardDueMonthShift`
+ * changes (e.g. cutoff moved from 30/due 9 [shift=1] to 3/due 13 [shift=0]),
+ * preventing existing due months from jumping by a month.
+ */
+export function shiftPaymentItemMonthKeys(
+  item: PaymentItem,
+  deltaMonths: number
+): PaymentItem {
+  if (!deltaMonths) return item;
+
+  const nextStartMonth = addMonths(item.startMonth, deltaMonths);
+
+  let nextMonthlyAmounts: Record<string, number> | undefined = item.monthlyAmounts;
+  if (item.monthlyAmounts) {
+    const shifted: Record<string, number> = {};
+    for (const [mk, val] of Object.entries(item.monthlyAmounts)) {
+      const targetMk = addMonths(mk, deltaMonths);
+      shifted[targetMk] = (shifted[targetMk] ?? 0) + val;
+    }
+    nextMonthlyAmounts = shifted;
+  }
+
+  const nextPaidMonths = Array.from(
+    new Set(item.paidMonths.map((mk) => addMonths(mk, deltaMonths)))
+  );
+
+  const nextSubEntries = item.subEntries?.map((sub) => {
+    let shiftedMonths: Record<string, number> | undefined = sub.months;
+    if (sub.months) {
+      const m: Record<string, number> = {};
+      for (const [mk, val] of Object.entries(sub.months)) {
+        const targetMk = addMonths(mk, deltaMonths);
+        m[targetMk] = (m[targetMk] ?? 0) + val;
+      }
+      shiftedMonths = m;
+    }
+    return {
+      ...sub,
+      startMonth: sub.startMonth ? addMonths(sub.startMonth, deltaMonths) : sub.startMonth,
+      months: shiftedMonths,
+    };
+  });
+
+  return {
+    ...item,
+    startMonth: nextStartMonth,
+    monthlyAmounts: nextMonthlyAmounts,
+    paidMonths: nextPaidMonths,
+    subEntries: nextSubEntries,
+  };
+}
+
 export function getStatementRecency(
   statementDay: number,
   referenceDate = new Date()

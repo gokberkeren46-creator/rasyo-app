@@ -82,6 +82,7 @@ import {
   getMonthlySummary,
   getMonthProjection,
   getOtherMonthsPendingIncome,
+  shiftPaymentItemMonthKeys,
 } from '../utils/installmentMath';
 import {
   computePortfolioSummary,
@@ -2166,6 +2167,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       // Propagate metadata changes to any matching payment items
       const oldKey = target.name.trim().toLowerCase();
+      const oldShift = getCardDueMonthShift({
+        isLoan: target.isLoan,
+        statementDay: target.statementDay,
+        dueDay: target.dueDay,
+      });
+      const newShift = getCardDueMonthShift({
+        isLoan: updatedCard.isLoan,
+        statementDay: updatedCard.statementDay,
+        dueDay: updatedCard.dueDay,
+      });
+      const shiftDelta = oldShift - newShift;
       let itemsChanged = false;
       const changedTargets: PaymentItem[] = [];
 
@@ -2176,8 +2188,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (!matches) return item;
 
         itemsChanged = true;
+        const shiftedBase =
+          shiftDelta !== 0 ? shiftPaymentItemMonthKeys(item, shiftDelta) : item;
         const nextItem: PaymentItem = {
-          ...item,
+          ...shiftedBase,
           title:
             item.title.trim().toLowerCase() === oldKey ? updatedCard.name : item.title,
           cardName: updatedCard.name,

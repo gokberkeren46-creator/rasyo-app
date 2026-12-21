@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Release Android APK (Rasyo v1.5.1)
+    name: Build Release Android APK (Rasyo v1.5.2)
     runs-on: ubuntu-latest
 
     steps:
@@ -70,24 +70,24 @@ jobs:
             echo "app-release.apk bulunamadi!"
             exit 1
           fi
-          cp "$APK_PATH" Rasyo-v1.5.1.apk
-          ls -lh Rasyo-v1.5.1.apk
+          cp "$APK_PATH" Rasyo-v1.5.2.apk
+          ls -lh Rasyo-v1.5.2.apk
 
       - name: APK Artifact Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Rasyo-v1.5.1-android-apk
-          path: Rasyo-v1.5.1.apk
+          name: Rasyo-v1.5.2-android-apk
+          path: Rasyo-v1.5.2.apk
           retention-days: 30
 
-      - name: GitHub Release (v1.5.1) Yayınla
+      - name: GitHub Release (v1.5.2) Yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.5.1 >/dev/null 2>&1; then
-            gh release upload v1.5.1 Rasyo-v1.5.1.apk --clobber
+          if gh release view v1.5.2 >/dev/null 2>&1; then
+            gh release upload v1.5.2 Rasyo-v1.5.2.apk --clobber
           else
-            gh release create v1.5.1 Rasyo-v1.5.1.apk \
-              --title "Rasyo v1.5.1" \
-              --notes "Manat Satış Hesaplayıcı (AZN <-> TL), bağımsız Manat Satış ve Kâr Defteri (bulut senkronlu), 11:05 TSİ bildirim ve para taşma düzeltmeleri."
+            gh release create v1.5.2 Rasyo-v1.5.2.apk \
+              --title "Rasyo v1.5.2" \
+              --notes "6 Aylık Tahmin varsayılan gizleme tiki, kart kesim değişikliğinde otomatik dönem kayma koruması + Türkçe gün ekleri ve tam interaktif animasyon paketi."
           fi

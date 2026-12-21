@@ -15,6 +15,7 @@ import { useFinance } from '../context/FinanceContext';
 import { getLiquidGlassStyle, getThemeColors } from '../theme/colors';
 import { ActiveScreen } from '../types/finance';
 import { NavIcon, NavIconName } from './NavIcons';
+import { SpringPressable } from './MotionPrimitives';
 import { WebMotionBox } from './WebMotionBox';
 
 const logoLightSource = require('../../assets/logo-light.png');
@@ -514,7 +515,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               },
             ]}
           >
-            <Pressable
+            <SpringPressable
               onPress={() => setActiveScreen('installments')}
               style={[
                 styles.bottomTabNative,
@@ -542,9 +543,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               >
                 Taksitler
               </Text>
-            </Pressable>
+            </SpringPressable>
 
-            <Pressable
+            <SpringPressable
               onPress={() => setActiveScreen('cards')}
               style={[
                 styles.bottomTabNative,
@@ -565,9 +566,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               >
                 Kartlar
               </Text>
-            </Pressable>
+            </SpringPressable>
 
-            <Pressable
+            <SpringPressable
               onPress={() => setActiveScreen('hub')}
               style={[
                 styles.bottomTabCenterNative,
@@ -591,9 +592,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               >
                 Özet
               </Text>
-            </Pressable>
+            </SpringPressable>
 
-            <Pressable
+            <SpringPressable
               onPress={() => setActiveScreen('incomes')}
               style={[
                 styles.bottomTabNative,
@@ -614,9 +615,9 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               >
                 Gelirler
               </Text>
-            </Pressable>
+            </SpringPressable>
 
-            <Pressable
+            <SpringPressable
               onPress={() => setActiveScreen('portfolio')}
               style={[
                 styles.bottomTabNative,
@@ -646,7 +647,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               >
                 Portföy
               </Text>
-            </Pressable>
+            </SpringPressable>
           </View>
         </View>
       ) : (
