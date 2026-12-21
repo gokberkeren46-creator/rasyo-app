@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -32,7 +33,7 @@ import { BalanceHistoryModal } from './BalanceHistoryModal';
 import { BankLogo, CardNetworkBadge, resolveCardBranding } from './BankBrandLogos';
 import { CardQuickViewModal } from './CardQuickViewModal';
 import { LiveOverallBalanceCard } from './LiveOverallBalanceCard';
-import { AnimatedProgressBar, StaggerCard } from './MotionPrimitives';
+import { AnimatedCollapsible, AnimatedProgressBar, StaggerCard } from './MotionPrimitives';
 import { MonthNavigator } from './MonthNavigator';
 
 interface HubScreenProps {
@@ -65,6 +66,27 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
   const [chartOffset, setChartOffset] = useState(0);
   const [quickViewCardId, setQuickViewCardId] = useState<string | null>(null);
   const [historyModalVisible, setHistoryModalVisible] = useState(false);
+  const [hideMonthSummary, setHideMonthSummary] = useState<boolean>(true);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const saved = await AsyncStorage.getItem('@rasyo_hide_hub_month_v1');
+        if (saved === '0') setHideMonthSummary(false);
+        else if (saved === '1') setHideMonthSummary(true);
+      } catch {
+        // Ignore storage read error
+      }
+    })();
+  }, []);
+
+  const toggleHideMonthSummary = () => {
+    setHideMonthSummary((prev) => {
+      const next = !prev;
+      void AsyncStorage.setItem('@rasyo_hide_hub_month_v1', next ? '1' : '0').catch(() => {});
+      return next;
+    });
+  };
 
   const quickViewCard = useMemo(
     () => (quickViewCardId ? cards.find((c) => c.id === quickViewCardId) ?? null : null),
@@ -224,17 +246,53 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
           },
         ]}
       >
+        <View style={styles.heroHeaderBar}>
+          <View style={styles.heroBadgeRow}>
+            <Text style={[styles.heroTagText, { color: colors.text }]}>
+              {formatMonthLabel(selectedMonth)} Ödeme Yükü
+            </Text>
+            <Text style={[styles.heroCountText, { color: colors.textMuted }]}>
+              {hideMonthSummary
+                ? '· Detaylar gizli (açmak için tiki kaldır)'
+                : `· ${monthlySummary.paidCount}/${monthlySummary.activeCount} ödeme tamamlandı`}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={toggleHideMonthSummary}
+            style={({ pressed }) => [
+              styles.monthHideToggle,
+              {
+                backgroundColor: hideMonthSummary
+                  ? colors.primarySoft
+                  : colors.surfaceElevated,
+                borderColor: hideMonthSummary ? colors.primary : colors.borderStrong,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.monthHideCheckbox,
+                {
+                  backgroundColor: hideMonthSummary ? colors.primary : 'transparent',
+                  borderColor: hideMonthSummary ? colors.primary : colors.textMuted,
+                },
+              ]}
+            >
+              {hideMonthSummary && (
+                <Text style={[styles.monthHideCheckMark, { color: colors.primaryText }]}>✓</Text>
+              )}
+            </View>
+            <Text style={[styles.monthHideText, { color: colors.text }]}>
+              Aylık Özeti Gizle
+            </Text>
+          </Pressable>
+        </View>
+
+        <AnimatedCollapsible expanded={!hideMonthSummary} style={{ gap: 18 }}>
         <View style={[styles.heroTop, isMedium && styles.heroTopWide]}>
           <View style={styles.heroLeft}>
-            <View style={styles.heroBadgeRow}>
-              <Text style={[styles.heroTagText, { color: colors.text }]}>
-                {formatMonthLabel(selectedMonth)} Ödeme Yükü
-              </Text>
-              <Text style={[styles.heroCountText, { color: colors.textMuted }]}>
-                · {monthlySummary.paidCount}/{monthlySummary.activeCount} ödeme tamamlandı
-              </Text>
-            </View>
-
             <AnimatedNumber
               value={monthlySummary.totalDue}
               formatter={(v) => formatCurrency(v)}
@@ -385,6 +443,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
             )}
           </Pressable>
         </View>
+        </AnimatedCollapsible>
       </View>
       </StaggerCard>
 
@@ -941,6 +1000,39 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 20,
     gap: 18,
+  },
+  heroHeaderBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  monthHideToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  monthHideCheckbox: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthHideCheckMark: {
+    fontSize: 11,
+    fontWeight: '800',
+    lineHeight: 13,
+  },
+  monthHideText: {
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   heroTop: {
     gap: 16,
