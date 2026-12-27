@@ -5,6 +5,7 @@
 .github/
 .expo/
 .vercel/
+.cxx/
 node_modules/
 android/
 ios/
