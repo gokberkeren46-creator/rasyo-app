@@ -116,12 +116,27 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     const fallbackReleaseUrl =
       'https://github.com/gokberkeren46-creator/rasyo-app/releases/latest';
     try {
-      const apiBase =
-        process.env.EXPO_PUBLIC_API_BASE_URL || 'https://rasyo-by-ge.vercel.app';
-      const resp = await fetch(`${apiBase}/api/latest-android-release`, {
-        cache: 'no-store',
-      });
-      const data = await resp.json();
+      const candidates =
+        Platform.OS === 'web'
+          ? ['']
+          : [
+              process.env.EXPO_PUBLIC_API_BASE_URL || 'https://akcera.cloud.run',
+              'https://grasyo.vercel.app',
+            ];
+      let data: Record<string, unknown> | null = null;
+      for (const base of candidates) {
+        try {
+          const resp = await fetch(`${base}/api/latest-android-release`, {
+            cache: 'no-store',
+          });
+          if (resp.ok) {
+            data = (await resp.json()) as Record<string, unknown>;
+            break;
+          }
+        } catch {
+          // try next base URL
+        }
+      }
       const currentClean = APP_VERSION_LABEL.replace(/^v\.?/i, '').trim();
       if (data?.ok && data.latestVersion) {
         const latestClean = String(data.latestVersion).replace(/^v\.?/i, '').trim();
@@ -130,8 +145,8 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           ok: true,
           hasUpdate: isNewer,
           latestVersion: latestClean,
-          apkUrl: data.apkUrl || data.releaseUrl || fallbackReleaseUrl,
-          releaseUrl: data.releaseUrl || fallbackReleaseUrl,
+          apkUrl: (data.apkUrl as string) || (data.releaseUrl as string) || fallbackReleaseUrl,
+          releaseUrl: (data.releaseUrl as string) || fallbackReleaseUrl,
           msg: isNewer
             ? `Yeni sürüm hazır: v.${latestClean} (Mevcut: ${APP_VERSION_LABEL})`
             : `En güncel sürümü kullanıyorsun (${APP_VERSION_LABEL}).`,
@@ -139,9 +154,10 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       } else {
         setUpdateInfo({
           ok: false,
-          releaseUrl: data?.releaseUrl || fallbackReleaseUrl,
+          releaseUrl:
+            (typeof data?.releaseUrl === 'string' && data.releaseUrl) || fallbackReleaseUrl,
           msg:
-            data?.error ||
+            (typeof data?.error === 'string' && data.error) ||
             'Otomatik sürüm kontrolü yapılamadı. Aşağıdan GitHub Sürümleri sayfasını açabilirsin.',
         });
       }
@@ -891,7 +907,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                 </Text>
                 <Text style={[styles.helperText, { color: colors.textMuted }]}>
                   Mevcut sürüm: {APP_VERSION_LABEL} • Yeni sürüm yayınlandığında tek tıkla GitHub
-                  üzerinden en son Rasyo APK dosyasını indirip kurabilirsin.
+                  üzerinden en son Akçera APK dosyasını indirip kurabilirsin.
                 </Text>
 
                 <View style={styles.btnRow}>

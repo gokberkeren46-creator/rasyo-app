@@ -280,10 +280,16 @@ async function tryPrimaryExchangeRates(): Promise<{
     return yahooRates;
   }
 
-  // 2. Vercel server proxy (Yahoo -> Google -> FawazAhmed -> Open ER-API)
-  const apiBaseUrl = getConfiguredApiBaseUrl();
-  if (apiBaseUrl) {
-    const proxied = await fetchGoogleFinanceFromProxy(apiBaseUrl);
+  // 2. Server proxy (Cloud Run akcera.cloud.run -> Vercel fallback)
+  const proxyCandidates = Array.from(
+    new Set(
+      [getConfiguredApiBaseUrl(), 'https://akcera.cloud.run', 'https://grasyo.vercel.app'].filter(
+        (u): u is string => Boolean(u)
+      )
+    )
+  );
+  for (const baseUrl of proxyCandidates) {
+    const proxied = await fetchGoogleFinanceFromProxy(baseUrl);
     if (proxied && proxied.aznToTry > 1) {
       return proxied;
     }

@@ -45,16 +45,24 @@ function addMonths(mk, delta) {
   return `${ny}-${String(nm).padStart(2, '0')}`;
 }
 
+function roundToNearest5(val) {
+  if (!Number.isFinite(val) || val === 0) return 0;
+  return Math.round(val / 5) * 5;
+}
+
 function convertToTry(amount, currency, rates) {
   const val = Number(amount) || 0;
+  if (val <= 0) return 0;
   const code = String(currency || 'TRY').toUpperCase();
   if (code === 'TRY' || code === 'TL') return round2(val);
+  if (code === 'AZN') {
+    return roundToNearest5(val * ((rates.aznToTry || 30.25) * 1.005));
+  }
   const map = {
-    USD: rates.usdToTry || 42,
-    EUR: rates.eurToTry || 45,
-    AZN: rates.aznToTry || 25,
+    USD: rates.usdToTry || 51.4,
+    EUR: rates.eurToTry || 55.0,
   };
-  return round2(val * (map[code] || 1));
+  return roundToNearest5(val * (map[code] || 1));
 }
 
 function computePaymentRemaining(item) {
@@ -178,9 +186,9 @@ module.exports = async function handler(req, res) {
     const { snapshotDate, monthKey } = getIstanbulDateParts(new Date());
     const fxResult = await fetchGoogleFinanceRates();
     const rates = {
-      usdToTry: fxResult?.payload?.rates?.USD || 42,
-      eurToTry: fxResult?.payload?.rates?.EUR || 45,
-      aznToTry: fxResult?.payload?.rates?.AZN || 25,
+      usdToTry: fxResult?.payload?.usdToTry || fxResult?.payload?.rates?.USD || 51.4,
+      eurToTry: fxResult?.payload?.eurToTry || fxResult?.payload?.rates?.EUR || 55.0,
+      aznToTry: fxResult?.payload?.aznToTry || fxResult?.payload?.rates?.AZN || 30.25,
     };
 
     const [payments, incomes, holdings] = await Promise.all([

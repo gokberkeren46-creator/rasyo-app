@@ -1,0 +1,23 @@
+# Cloud Run Starter Tier (--no-build) & Standard Deploy Ignore Rules
+# server.js and api/*.js use ZERO node_modules runtime dependencies,
+# keeping the uploaded artifact ultra-light (~3 MB) and fast to boot.
+.git/
+.github/
+.expo/
+.vercel/
+node_modules/
+android/
+ios/
+src/
+assets/
+plugins/
+supabase/
+*.apk
+*.ipa
+*.log
+.env
+.env.*
+tsconfig.json
+eslint.config.*
+codemagic.yaml
+vercel.json

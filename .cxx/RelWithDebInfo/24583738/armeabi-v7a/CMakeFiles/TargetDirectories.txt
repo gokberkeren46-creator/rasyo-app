@@ -1,0 +1,12 @@
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/CMakeFiles/appmodules.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/CMakeFiles/rebuild_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/rnasyncstorage_autolinked_build/CMakeFiles/react_codegen_rnasyncstorage.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/rnasyncstorage_autolinked_build/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/rnasyncstorage_autolinked_build/CMakeFiles/rebuild_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/safeareacontext_autolinked_build/CMakeFiles/react_codegen_safeareacontext.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/safeareacontext_autolinked_build/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/safeareacontext_autolinked_build/CMakeFiles/rebuild_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/rnsvg_autolinked_build/CMakeFiles/react_codegen_rnsvg.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/rnsvg_autolinked_build/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/armeabi-v7a/rnsvg_autolinked_build/CMakeFiles/rebuild_cache.dir

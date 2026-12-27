@@ -183,7 +183,7 @@ export const WelcomeAuthScreen: React.FC = () => {
                   source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
                   style={styles.brandWordmark}
                   resizeMode="contain"
-                  accessibilityLabel="Rasyo"
+                  accessibilityLabel="Akçera"
                 />
                 <View
                   style={[
@@ -455,7 +455,7 @@ export const WelcomeAuthScreen: React.FC = () => {
                 📖 İLK GİRİŞ YÖNERGELERİ & KULLANIM REHBERİ
               </Text>
               <Text style={[styles.guideTitle, { color: colors.text }]}>
-                Rasyo Nasıl Kullanılır?
+                Akçera Nasıl Kullanılır?
               </Text>
               <Text style={[styles.guideSubtitle, { color: colors.textSecondary }]}>
                 İlk kez giriş yapıyorsanız aşağıdaki 4 kısa adımı inceleyerek sistemin nasıl çalıştığını hemen öğrenebilirsiniz:
@@ -665,7 +665,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
                   ? '☁️ Yedekleme Açık'
                   : isGuestMode
                     ? '💾 Yerel Kayıt (Hesapsız Deneme Modu)'
-                    : 'Rasyo Hızlı Başlangıç Rehberi'}
+                    : 'Akçera Hızlı Başlangıç Rehberi'}
               </Text>
             </View>
             <Pressable

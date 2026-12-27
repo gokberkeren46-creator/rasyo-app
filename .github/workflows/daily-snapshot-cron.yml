@@ -1,0 +1,48 @@
+name: Günlük Bilanço Snapshot Cron (11:05 TSİ)
+
+on:
+  schedule:
+    - cron: '5 8 * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-daily-snapshot:
+    name: Trigger Daily Balance Snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Akçera Daily Snapshot Endpoint
+        env:
+          PRIMARY_URL: ${{ secrets.SNAPSHOT_API_BASE_URL || 'https://akcera.cloud.run' }}
+          FALLBACK_URL: 'https://grasyo.vercel.app'
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          AUTH_HEADER=""
+          if [ -n "$CRON_SECRET" ]; then
+            AUTH_HEADER="Authorization: Bearer $CRON_SECRET"
+          fi
+
+          echo "Trying primary endpoint: ${PRIMARY_URL}/api/daily-snapshot"
+          HTTP_CODE=$(curl -sS -o /tmp/snap_resp.json -w "%{http_code}" \
+            ${AUTH_HEADER:+-H "$AUTH_HEADER"} \
+            "${PRIMARY_URL%/}/api/daily-snapshot" || echo "000")
+
+          cat /tmp/snap_resp.json || true
+          echo ""
+          echo "Primary HTTP status: $HTTP_CODE"
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "Daily snapshot completed on primary Cloud Run endpoint."
+            exit 0
+          fi
+
+          echo "Primary unavailable or returned $HTTP_CODE; falling back to ${FALLBACK_URL}/api/daily-snapshot"
+          FALLBACK_CODE=$(curl -sS -o /tmp/snap_fallback.json -w "%{http_code}" \
+            ${AUTH_HEADER:+-H "$AUTH_HEADER"} \
+            "${FALLBACK_URL}/api/daily-snapshot")
+
+          cat /tmp/snap_fallback.json || true
+          echo ""
+          echo "Fallback HTTP status: $FALLBACK_CODE"
+          if [ "$FALLBACK_CODE" != "200" ]; then
+            exit 1
+          fi

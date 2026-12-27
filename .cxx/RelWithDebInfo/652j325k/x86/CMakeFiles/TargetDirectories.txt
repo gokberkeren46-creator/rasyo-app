@@ -1,0 +1,12 @@
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/CMakeFiles/appmodules.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/CMakeFiles/edit_cache.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/CMakeFiles/rebuild_cache.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/rnasyncstorage_autolinked_build/CMakeFiles/react_codegen_rnasyncstorage.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/rnasyncstorage_autolinked_build/CMakeFiles/edit_cache.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/rnasyncstorage_autolinked_build/CMakeFiles/rebuild_cache.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/safeareacontext_autolinked_build/CMakeFiles/react_codegen_safeareacontext.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/safeareacontext_autolinked_build/CMakeFiles/edit_cache.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/safeareacontext_autolinked_build/CMakeFiles/rebuild_cache.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/rnsvg_autolinked_build/CMakeFiles/react_codegen_rnsvg.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/rnsvg_autolinked_build/CMakeFiles/edit_cache.dir
+D:/Antigravity/superapp/.cxx/RelWithDebInfo/652j325k/x86/rnsvg_autolinked_build/CMakeFiles/rebuild_cache.dir

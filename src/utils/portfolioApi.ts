@@ -471,10 +471,16 @@ export async function fetchPortfolioQuote(
     return nativeResult;
   }
 
-  const apiBaseUrl = getConfiguredApiBaseUrl();
-  if (apiBaseUrl) {
+  const proxyCandidates = Array.from(
+    new Set(
+      [getConfiguredApiBaseUrl(), 'https://akcera.cloud.run', 'https://grasyo.vercel.app'].filter(
+        (u): u is string => Boolean(u)
+      )
+    )
+  );
+  for (const baseUrl of proxyCandidates) {
     const proxyResult = await fetchProxyPortfolioQuote(
-      apiBaseUrl,
+      baseUrl,
       assetType,
       cleanCode,
       fundKind,

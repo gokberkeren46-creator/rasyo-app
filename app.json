@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Rasyo",
+    "name": "Akçera",
     "slug": "finansal-tablo",
-    "version": "1.5.3",
+    "version": "1.6.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -20,14 +20,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.superapp.finans",
-      "buildNumber": "36",
+      "buildNumber": "37",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.superapp.finans",
-      "versionCode": 36,
+      "versionCode": 37,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -40,8 +40,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
-      "name": "Rasyo",
-      "shortName": "Rasyo",
+      "name": "Akçera",
+      "shortName": "Akçera",
       "themeColor": "#EDF2F7",
       "backgroundColor": "#EDF2F7"
     }

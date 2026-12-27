@@ -12,7 +12,7 @@ module.exports = async function handler(req, res) {
 
   const headers = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'Rasyo-App-Updater',
+    'User-Agent': 'Akcera-App-Updater',
   };
   if (process.env.GITHUB_TOKEN) {
     headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;

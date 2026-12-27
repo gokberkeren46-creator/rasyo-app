@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Release Android APK (Rasyo v1.5.3)
+    name: Build Release Android APK (Akçera v1.6.0)
     runs-on: ubuntu-latest
 
     steps:
@@ -51,7 +51,7 @@ jobs:
           if [ -n "$API_BASE" ]; then
             echo "EXPO_PUBLIC_API_BASE_URL=$API_BASE" >> .env
           else
-            echo "EXPO_PUBLIC_API_BASE_URL=https://grasyo.vercel.app" >> .env
+            echo "EXPO_PUBLIC_API_BASE_URL=https://akcera.cloud.run" >> .env
           fi
 
       - name: Expo Android Prebuild (CNG)
@@ -70,24 +70,24 @@ jobs:
             echo "app-release.apk bulunamadi!"
             exit 1
           fi
-          cp "$APK_PATH" Rasyo-v1.5.3.apk
-          ls -lh Rasyo-v1.5.3.apk
+          cp "$APK_PATH" Akcera-v1.6.0.apk
+          ls -lh Akcera-v1.6.0.apk
 
       - name: APK Artifact Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Rasyo-v1.5.3-android-apk
-          path: Rasyo-v1.5.3.apk
+          name: Akcera-v1.6.0-android-apk
+          path: Akcera-v1.6.0.apk
           retention-days: 30
 
-      - name: GitHub Release (v1.5.3) Yayınla
+      - name: GitHub Release (v1.6.0) Yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.5.3 >/dev/null 2>&1; then
-            gh release upload v1.5.3 Rasyo-v1.5.3.apk --clobber
+          if gh release view v1.6.0 >/dev/null 2>&1; then
+            gh release upload v1.6.0 Akcera-v1.6.0.apk --clobber
           else
-            gh release create v1.5.3 Rasyo-v1.5.3.apk \
-              --title "Rasyo v1.5.3" \
-              --notes "Yahoo Finance varsayılan canlı kur motoru + otomatik yedek zinciri (Google Finans, FawazAhmed FX, Open ER-API) ve Net Aylık Denge / Genel Finansal Durum varsayılan gizleme tiki."
+            gh release create v1.6.0 Akcera-v1.6.0.apk \
+              --title "Akçera v1.6.0" \
+              --notes "Akçera marka yenilemesi (yeni logo & ikon seti), Google Cloud Run (akcera.cloud.run) tam sunucu altyapısı ve otomatik günlük snapshot cron desteği."
           fi

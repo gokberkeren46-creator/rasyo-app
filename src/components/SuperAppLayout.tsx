@@ -171,7 +171,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
               style={styles.brandWordmark}
               resizeMode="contain"
-              accessibilityLabel="Rasyo"
+              accessibilityLabel="Akçera"
             />
             <View
               style={[
@@ -400,7 +400,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
             style={isNativePhone ? styles.mobileWordmarkNative : styles.mobileWordmark}
             resizeMode="contain"
-            accessibilityLabel="Rasyo"
+            accessibilityLabel="Akçera"
           />
           <Text numberOfLines={1} style={[styles.mobileBrandSub, { color: colors.textMuted }]}>
             {mobileBrandLabel}

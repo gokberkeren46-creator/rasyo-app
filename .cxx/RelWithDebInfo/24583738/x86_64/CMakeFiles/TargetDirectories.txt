@@ -1,0 +1,12 @@
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/CMakeFiles/appmodules.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/CMakeFiles/rebuild_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/rnasyncstorage_autolinked_build/CMakeFiles/react_codegen_rnasyncstorage.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/rnasyncstorage_autolinked_build/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/rnasyncstorage_autolinked_build/CMakeFiles/rebuild_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/safeareacontext_autolinked_build/CMakeFiles/react_codegen_safeareacontext.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/safeareacontext_autolinked_build/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/safeareacontext_autolinked_build/CMakeFiles/rebuild_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/rnsvg_autolinked_build/CMakeFiles/react_codegen_rnsvg.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/rnsvg_autolinked_build/CMakeFiles/edit_cache.dir
+D:/superapp/.cxx/RelWithDebInfo/24583738/x86_64/rnsvg_autolinked_build/CMakeFiles/rebuild_cache.dir
