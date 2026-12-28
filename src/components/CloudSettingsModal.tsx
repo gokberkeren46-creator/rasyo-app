@@ -40,8 +40,8 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     signInCloud,
     signUpCloud,
     signOutCloud,
+    updateAccessCode,
     exitGuestMode,
-    openOnboardingGuide,
     triggerManualSync,
     pinCode,
     savePinCode,
@@ -60,6 +60,11 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
 
   const [urlInput, setUrlInput] = useState(supabaseConfig?.url ?? '');
   const [anonKeyInput, setAnonKeyInput] = useState(supabaseConfig?.anonKey ?? '');
+  const [newAccessCode, setNewAccessCode] = useState('');
+  const [newAccessCodeConfirm, setNewAccessCodeConfirm] = useState('');
+  const [accessCodeMsg, setAccessCodeMsg] = useState<{ ok: boolean; text: string } | null>(
+    null
+  );
   const [isDevModeUnlocked, setIsDevModeUnlocked] = useState(__DEV__);
   const [devTapCount, setDevTapCount] = useState(0);
   const [showServerConfig, setShowServerConfig] = useState(
@@ -624,20 +629,6 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                     </Text>
                   </Pressable>
                   <Pressable
-                    onPress={() => {
-                      onClose();
-                      openOnboardingGuide();
-                    }}
-                    style={[
-                      styles.secondaryBtn,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
-                      📖 Yönergeler
-                    </Text>
-                  </Pressable>
-                  <Pressable
                     onPress={() => void handleSignOut()}
                     disabled={isAuthLoading}
                     style={[
@@ -647,6 +638,116 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                   >
                     <Text style={[styles.secondaryBtnText, { color: colors.danger }]}>
                       🚪 Çıkış Yap
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {/* Personal Vault Access Code Updater */}
+                <View
+                  style={{
+                    marginTop: 12,
+                    paddingTop: 12,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                    gap: 8,
+                  }}
+                >
+                  <Text style={[styles.metaLine, { color: colors.text, fontWeight: '700' }]}>
+                    🔐 Özel Erişim Kodunu Değiştir
+                  </Text>
+                  <TextInput
+                    value={newAccessCode}
+                    onChangeText={(v) => {
+                      setNewAccessCode(v);
+                      if (accessCodeMsg) setAccessCodeMsg(null);
+                    }}
+                    placeholder="Yeni erişim kodu (en az 6 karakter)"
+                    placeholderTextColor={colors.textMuted}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                  />
+                  <TextInput
+                    value={newAccessCodeConfirm}
+                    onChangeText={(v) => {
+                      setNewAccessCodeConfirm(v);
+                      if (accessCodeMsg) setAccessCodeMsg(null);
+                    }}
+                    placeholder="Yeni erişim kodunu tekrar gir"
+                    placeholderTextColor={colors.textMuted}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                  />
+                  {accessCodeMsg && (
+                    <Text
+                      style={[
+                        styles.metaLine,
+                        { color: accessCodeMsg.ok ? colors.success : colors.danger },
+                      ]}
+                    >
+                      {accessCodeMsg.text}
+                    </Text>
+                  )}
+                  <Pressable
+                    disabled={isAuthLoading}
+                    onPress={async () => {
+                      const c1 = newAccessCode.trim();
+                      const c2 = newAccessCodeConfirm.trim();
+                      if (c1.length < 6) {
+                        setAccessCodeMsg({
+                          ok: false,
+                          text: 'Kod en az 6 karakter olmalıdır.',
+                        });
+                        return;
+                      }
+                      if (c1 !== c2) {
+                        setAccessCodeMsg({
+                          ok: false,
+                          text: 'Girilen iki kod eşleşmiyor.',
+                        });
+                        return;
+                      }
+                      const res = await updateAccessCode(c1);
+                      if (res.ok) {
+                        setNewAccessCode('');
+                        setNewAccessCodeConfirm('');
+                        setAccessCodeMsg({
+                          ok: true,
+                          text: '✅ Özel erişim kodun güncellendi.',
+                        });
+                      } else {
+                        setAccessCodeMsg({
+                          ok: false,
+                          text: res.error || 'Kod güncellenemedi.',
+                        });
+                      }
+                    }}
+                    style={[
+                      styles.secondaryBtn,
+                      {
+                        backgroundColor: colors.primarySoft,
+                        borderColor: colors.primary,
+                        opacity: isAuthLoading ? 0.65 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
+                      🔑 Yeni Kodu Kaydet
                     </Text>
                   </Pressable>
                 </View>

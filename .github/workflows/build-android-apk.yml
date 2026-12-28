@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Release Android APK (Akçera v1.6.0)
+    name: Build Release Android APK (Akçera v2.0.0-beta)
     runs-on: ubuntu-latest
 
     steps:
@@ -34,6 +34,9 @@ jobs:
           else
             npm install
           fi
+
+      - name: Derleme Öncesi Kalite & Paket Denetimi
+        run: node scripts/verify-release.js
 
       - name: Ortam Değişkenlerini Hazırla (.env)
         env:
@@ -63,31 +66,38 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      - name: APK Dosyasını Hazırla
+      - name: APK Dosyasını Hazırla ve Doğrula
         run: |
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
           if [ ! -f "$APK_PATH" ]; then
             echo "app-release.apk bulunamadi!"
             exit 1
           fi
-          cp "$APK_PATH" Akcera-v1.6.0.apk
-          ls -lh Akcera-v1.6.0.apk
+          APK_SIZE=$(stat -c%s "$APK_PATH")
+          if [ "$APK_SIZE" -lt 10000000 ]; then
+            echo "APK boyutu anormal derecede küçük: $APK_SIZE bytes"
+            exit 1
+          fi
+          unzip -l "$APK_PATH" | grep -q "AndroidManifest.xml"
+          cp "$APK_PATH" Akcera-v2.0.0-beta.apk
+          ls -lh Akcera-v2.0.0-beta.apk
 
       - name: APK Artifact Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Akcera-v1.6.0-android-apk
-          path: Akcera-v1.6.0.apk
+          name: Akcera-v2.0.0-beta-android-apk
+          path: Akcera-v2.0.0-beta.apk
           retention-days: 30
 
-      - name: GitHub Release (v1.6.0) Yayınla
+      - name: GitHub Pre-Release (v2.0.0-beta) Yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.6.0 >/dev/null 2>&1; then
-            gh release upload v1.6.0 Akcera-v1.6.0.apk --clobber
+          if gh release view v2.0.0-beta >/dev/null 2>&1; then
+            gh release upload v2.0.0-beta Akcera-v2.0.0-beta.apk --clobber
           else
-            gh release create v1.6.0 Akcera-v1.6.0.apk \
-              --title "Akçera v1.6.0" \
-              --notes "Akçera marka yenilemesi (yeni logo & ikon seti), Google Cloud Run (akcera.cloud.run) tam sunucu altyapısı ve otomatik günlük snapshot cron desteği."
+            gh release create v2.0.0-beta Akcera-v2.0.0-beta.apk \
+              --prerelease \
+              --title "Akçera v2.0.0-beta" \
+              --notes "Tek kodlu kişisel kasa girişi, büyütülmüş versiyon rozeti, mobil dar ekran düzeltmeleri ve otomatik derleme/paket kalite denetimi."
           fi

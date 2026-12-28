@@ -239,6 +239,17 @@ export async function signInWithSupabaseEmail(
   return { ok: true, user: userInfo };
 }
 
+export async function updateSupabasePassword(
+  client: SupabaseClient,
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await client.auth.updateUser({ password: newPassword });
+  if (error) {
+    return { ok: false, error: translateAuthError(error.message) };
+  }
+  return { ok: true };
+}
+
 export async function signUpWithSupabaseEmail(
   client: SupabaseClient,
   email: string,

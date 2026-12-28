@@ -51,7 +51,6 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
     portfolioSummary,
     pinCode,
     lockApp,
-    openOnboardingGuide,
   } = useFinance();
 
   const colors = getThemeColors(themeMode);
@@ -277,26 +276,6 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
 
             <View style={styles.footerRow}>
               <Pressable
-                onPress={openOnboardingGuide}
-                style={({ pressed }) => [
-                  styles.smallBtn,
-                  {
-                    backgroundColor: colors.surfaceElevated,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.8 : 1,
-                    flexDirection: 'row',
-                    justifyContent: 'center',
-                    gap: 6,
-                  },
-                ]}
-              >
-                <NavIcon name="book" size={14} color={colors.textSecondary} />
-                <Text numberOfLines={1} style={[styles.smallBtnText, { color: colors.textSecondary }]}>
-                  Rehber
-                </Text>
-              </Pressable>
-
-              <Pressable
                 onPress={toggleTheme}
                 style={({ pressed }) => [
                   styles.smallBtn,
@@ -440,17 +419,6 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             ]}
           >
             <NavIcon name="settings" size={16} color={colors.textSecondary} />
-          </Pressable>
-
-          <Pressable
-            onPress={openOnboardingGuide}
-            style={[
-              styles.iconCircleBtn,
-              isNativePhone && styles.iconCircleBtnNative,
-              { backgroundColor: colors.surfaceElevated, borderColor: colors.glassBorder },
-            ]}
-          >
-            <NavIcon name="book" size={16} color={colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -832,14 +800,15 @@ const styles = StyleSheet.create({
     height: 28,
   },
   brandVersionBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
   },
   brandSub: {
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: '800',
+    letterSpacing: 0.2,
   },
   primaryCta: {
     borderRadius: 999,

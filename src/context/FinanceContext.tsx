@@ -26,6 +26,7 @@ import {
   syncAllModulesWithSupabase,
   testSupabaseConnection,
   toSupabaseUserInfo,
+  updateSupabasePassword,
   upsertCardToSupabase,
   upsertIncomeToSupabase,
   upsertPaymentToSupabase,
@@ -369,6 +370,7 @@ interface FinanceContextValue {
     password: string
   ) => Promise<{ ok: boolean; message?: string; error?: string }>;
   signOutCloud: () => Promise<void>;
+  updateAccessCode: (newCode: string) => Promise<{ ok: boolean; error?: string }>;
   enterGuestMode: () => Promise<void>;
   exitGuestMode: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -2901,6 +2903,25 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [supabaseClient, runFullCloudSync]
   );
 
+  const updateAccessCode = useCallback(
+    async (newCode: string): Promise<{ ok: boolean; error?: string }> => {
+      if (!supabaseClient) {
+        return { ok: false, error: 'Bulut bağlantısı hazır değil.' };
+      }
+      const trimmed = newCode.trim();
+      if (trimmed.length < 6) {
+        return { ok: false, error: 'Özel erişim kodu en az 6 karakter olmalıdır.' };
+      }
+      setIsAuthLoading(true);
+      try {
+        return await updateSupabasePassword(supabaseClient, trimmed);
+      } finally {
+        setIsAuthLoading(false);
+      }
+    },
+    [supabaseClient]
+  );
+
   const signOutCloud = useCallback(async (): Promise<void> => {
     if (!supabaseClient) return;
     setIsAuthLoading(true);
@@ -3328,6 +3349,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     signInCloud,
     signUpCloud,
     signOutCloud,
+    updateAccessCode,
     enterGuestMode,
     exitGuestMode,
     completeOnboarding,

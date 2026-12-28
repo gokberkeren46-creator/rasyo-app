@@ -11,7 +11,7 @@ import { PaymentFormModal } from './src/components/PaymentFormModal';
 import { PinLockScreen } from './src/components/PinLockScreen';
 import { PortfolioScreen } from './src/components/PortfolioScreen';
 import { SuperAppLayout } from './src/components/SuperAppLayout';
-import { OnboardingGuideModal, WelcomeAuthScreen } from './src/components/WelcomeAuthScreen';
+import { WelcomeAuthScreen } from './src/components/WelcomeAuthScreen';
 import { FinanceProvider, useFinance } from './src/context/FinanceContext';
 import { getThemeColors } from './src/theme/colors';
 import { PaymentItem } from './src/types/finance';
@@ -24,11 +24,6 @@ const SuperAppShell: React.FC = () => {
     activeScreen,
     themeMode,
     supabaseUser,
-    isGuestMode,
-    hasCompletedOnboarding,
-    isOnboardingOpen,
-    closeOnboardingGuide,
-    exitGuestMode,
   } = useFinance();
   const colors = getThemeColors(themeMode);
 
@@ -79,7 +74,7 @@ const SuperAppShell: React.FC = () => {
     );
   }
 
-  if (!supabaseUser && !isGuestMode) {
+  if (!supabaseUser) {
     return (
       <View style={styles.flexRoot}>
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
@@ -126,15 +121,6 @@ const SuperAppShell: React.FC = () => {
       <CloudSettingsModal
         visible={settingsModalVisible}
         onClose={() => setSettingsModalVisible(false)}
-      />
-
-      <OnboardingGuideModal
-        visible={!hasCompletedOnboarding || isOnboardingOpen}
-        onClose={closeOnboardingGuide}
-        onSwitchToAccount={() => {
-          closeOnboardingGuide();
-          void exitGuestMode();
-        }}
       />
     </View>
   );

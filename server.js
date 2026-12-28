@@ -95,7 +95,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/healthz') {
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify({ ok: true, app: 'Akçera', version: '1.6.0' }));
+      res.end(JSON.stringify({ ok: true, app: 'Akçera', version: '2.0.0-beta' }));
       return;
     }
 

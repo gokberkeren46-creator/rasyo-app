@@ -115,8 +115,15 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
                 { opacity: pressed ? 0.72 : 1 },
               ]}
             >
-              <Text numberOfLines={1} style={[styles.metricLabel, { color: colors.textMuted }]}>
-                Artılar (Varlık ve Alacak)
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.metricLabel,
+                  !isWide && styles.metricLabelCompact,
+                  { color: colors.textMuted },
+                ]}
+              >
+                {isWide ? 'Artılar (Varlık ve Alacak)' : 'Artılar (Varlık & Alacak)'}
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAssetsAndIncome}
@@ -138,8 +145,15 @@ export const LiveOverallBalanceCard: React.FC<LiveOverallBalanceCardProps> = ({
                 { opacity: pressed ? 0.72 : 1 },
               ]}
             >
-              <Text numberOfLines={1} style={[styles.metricLabel, { color: colors.textMuted }]}>
-                Eksiler (Tüm Kalan Borçlar)
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.metricLabel,
+                  !isWide && styles.metricLabelCompact,
+                  { color: colors.textMuted },
+                ]}
+              >
+                {isWide ? 'Eksiler (Tüm Kalan Borçlar)' : 'Eksiler (Kalan Borçlar)'}
               </Text>
               <AnimatedNumber
                 value={liveOverallPosition.totalAllDebts}
@@ -391,6 +405,9 @@ const styles = StyleSheet.create({
   metricLabel: {
     fontSize: 13,
     fontWeight: '500',
+  },
+  metricLabelCompact: {
+    fontSize: 11.5,
   },
   metricValue: {
     fontSize: 17,

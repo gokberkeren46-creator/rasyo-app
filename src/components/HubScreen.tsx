@@ -247,14 +247,14 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
         ]}
       >
         <View style={styles.heroHeaderBar}>
-          <View style={styles.heroBadgeRow}>
+          <View style={styles.heroTitleCol}>
             <Text style={[styles.heroTagText, { color: colors.text }]}>
               {formatMonthLabel(selectedMonth)} Ödeme Yükü
             </Text>
-            <Text style={[styles.heroCountText, { color: colors.textMuted }]}>
+            <Text numberOfLines={1} style={[styles.heroCountText, { color: colors.textMuted }]}>
               {hideMonthSummary
-                ? '· Detaylar gizli (açmak için tiki kaldır)'
-                : `· ${monthlySummary.paidCount}/${monthlySummary.activeCount} ödeme tamamlandı`}
+                ? 'Detaylar gizli (açmak için tiki kaldır)'
+                : `${monthlySummary.paidCount}/${monthlySummary.activeCount} ödeme tamamlandı`}
             </Text>
           </View>
 
@@ -285,7 +285,7 @@ export const HubScreen: React.FC<HubScreenProps> = ({ onOpenAddModal, onEditItem
               )}
             </View>
             <Text style={[styles.monthHideText, { color: colors.text }]}>
-              Aylık Özeti Gizle
+              {isMedium ? 'Aylık Özeti Gizle' : 'Gizle'}
             </Text>
           </Pressable>
         </View>
@@ -1003,10 +1003,15 @@ const styles = StyleSheet.create({
   },
   heroHeaderBar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+  },
+  heroTitleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
   },
   monthHideToggle: {
     flexDirection: 'row',

@@ -1,6 +1,6 @@
 workflows:
   ios-unsigned-ipa:
-    name: Akçera v1.6.0 — iOS Unsigned IPA (M2)
+    name: Akçera v2.0.0-beta — iOS Unsigned IPA (M2)
     instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
@@ -19,6 +19,9 @@ workflows:
           else
             npm install
           fi
+
+      - name: Derleme Öncesi Kalite & Paket Denetimi
+        script: node scripts/verify-release.js
 
       - name: Ortam Değişkenlerini Hazırla (.env)
         script: |
@@ -81,7 +84,7 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: IPA Paketini Oluştur
+      - name: IPA Paketini Doğrula ve Oluştur
         script: |
           APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           if [ -z "$APP_PATH" ]; then
@@ -89,11 +92,22 @@ workflows:
             exit 1
           fi
           echo "Bulunan .app: $APP_PATH"
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP_PATH/Info.plist" 2>/dev/null || true)
+          SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Info.plist" 2>/dev/null || true)
+          echo "Info.plist CFBundleDisplayName=$DISPLAY_NAME | CFBundleShortVersionString=$SHORT_VER"
+          if [ "$DISPLAY_NAME" != "Akçera" ]; then
+            echo "HATA: Info.plist CFBundleDisplayName 'Akçera' degil: $DISPLAY_NAME"
+            exit 1
+          fi
+          if [ "$SHORT_VER" != "2.0.0-beta" ]; then
+            echo "HATA: Info.plist CFBundleShortVersionString '2.0.0-beta' degil: $SHORT_VER"
+            exit 1
+          fi
           mkdir -p ipa_out/Payload
           cp -R "$APP_PATH" ipa_out/Payload/
           cd ipa_out
-          zip -qr ../Akcera-v1.6.0-unsigned.ipa Payload
-          ls -lh ../Akcera-v1.6.0-unsigned.ipa
+          zip -qr ../Akcera-v2.0.0-beta-unsigned.ipa Payload
+          ls -lh ../Akcera-v2.0.0-beta-unsigned.ipa
 
     artifacts:
-      - Akcera-v1.6.0-unsigned.ipa
+      - Akcera-v2.0.0-beta-unsigned.ipa
