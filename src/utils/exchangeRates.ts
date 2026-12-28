@@ -280,12 +280,15 @@ async function tryPrimaryExchangeRates(): Promise<{
     return yahooRates;
   }
 
-  // 2. Server proxy (Cloud Run akcera.cloud.run -> Vercel fallback)
+  // 2. Server proxy (Cloud Run akcera.cloud.run -> Vercel akcera.vercel.app fallback)
   const proxyCandidates = Array.from(
     new Set(
-      [getConfiguredApiBaseUrl(), 'https://akcera.cloud.run', 'https://grasyo.vercel.app'].filter(
-        (u): u is string => Boolean(u)
-      )
+      [
+        getConfiguredApiBaseUrl(),
+        'https://akcera.cloud.run',
+        'https://akcera.vercel.app',
+        'https://grasyo.vercel.app',
+      ].filter((u): u is string => Boolean(u))
     )
   );
   for (const baseUrl of proxyCandidates) {

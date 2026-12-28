@@ -473,9 +473,12 @@ export async function fetchPortfolioQuote(
 
   const proxyCandidates = Array.from(
     new Set(
-      [getConfiguredApiBaseUrl(), 'https://akcera.cloud.run', 'https://grasyo.vercel.app'].filter(
-        (u): u is string => Boolean(u)
-      )
+      [
+        getConfiguredApiBaseUrl(),
+        'https://akcera.cloud.run',
+        'https://akcera.vercel.app',
+        'https://grasyo.vercel.app',
+      ].filter((u): u is string => Boolean(u))
     )
   );
   for (const baseUrl of proxyCandidates) {

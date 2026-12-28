@@ -13,7 +13,7 @@ jobs:
       - name: Call Akçera Daily Snapshot Endpoint
         env:
           PRIMARY_URL: ${{ secrets.SNAPSHOT_API_BASE_URL || 'https://akcera.cloud.run' }}
-          FALLBACK_URL: 'https://grasyo.vercel.app'
+          FALLBACK_URL: 'https://akcera.vercel.app'
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           AUTH_HEADER=""

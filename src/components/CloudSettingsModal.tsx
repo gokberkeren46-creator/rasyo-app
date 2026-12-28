@@ -121,6 +121,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
           ? ['']
           : [
               process.env.EXPO_PUBLIC_API_BASE_URL || 'https://akcera.cloud.run',
+              'https://akcera.vercel.app',
               'https://grasyo.vercel.app',
             ];
       let data: Record<string, unknown> | null = null;
