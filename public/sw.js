@@ -1,4 +1,4 @@
-const CACHE_NAME = 'akcera-shell-v35';
+const CACHE_NAME = 'akcera-shell-v36';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',

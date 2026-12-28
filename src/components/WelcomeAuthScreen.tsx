@@ -833,8 +833,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   brandWordmark: {
-    width: 116,
-    height: 35,
+    width: 148,
+    height: 48,
   },
   brandTitleRow: {
     flexDirection: 'row',

@@ -820,16 +820,16 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   brandWordmark: {
-    width: 106,
-    height: 32,
+    width: 132,
+    height: 43,
   },
   mobileWordmark: {
-    width: 86,
-    height: 26,
+    width: 108,
+    height: 35,
   },
   mobileWordmarkNative: {
-    width: 68,
-    height: 21,
+    width: 86,
+    height: 28,
   },
   brandVersionBadge: {
     paddingHorizontal: 9,
