@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Release Android APK (Akçera v2.0.0-beta)
+    name: Build Release Android APK (Akçera v2.0.0)
     runs-on: ubuntu-latest
 
     steps:
@@ -79,25 +79,24 @@ jobs:
             exit 1
           fi
           unzip -l "$APK_PATH" | grep -q "AndroidManifest.xml"
-          cp "$APK_PATH" Akcera-v2.0.0-beta.apk
-          ls -lh Akcera-v2.0.0-beta.apk
+          cp "$APK_PATH" Akcera-v2.0.0.apk
+          ls -lh Akcera-v2.0.0.apk
 
       - name: APK Artifact Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: Akcera-v2.0.0-beta-android-apk
-          path: Akcera-v2.0.0-beta.apk
+          name: Akcera-v2.0.0-android-apk
+          path: Akcera-v2.0.0.apk
           retention-days: 30
 
-      - name: GitHub Pre-Release (v2.0.0-beta) Yayınla
+      - name: GitHub Release (v2.0.0) Yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v2.0.0-beta >/dev/null 2>&1; then
-            gh release upload v2.0.0-beta Akcera-v2.0.0-beta.apk --clobber
+          if gh release view v2.0.0 >/dev/null 2>&1; then
+            gh release upload v2.0.0 Akcera-v2.0.0.apk --clobber
           else
-            gh release create v2.0.0-beta Akcera-v2.0.0-beta.apk \
-              --prerelease \
-              --title "Akçera v2.0.0-beta" \
-              --notes "Tek kodlu kişisel kasa girişi, büyütülmüş versiyon rozeti, mobil dar ekran düzeltmeleri ve otomatik derleme/paket kalite denetimi."
+            gh release create v2.0.0 Akcera-v2.0.0.apk \
+              --title "Akçera v2.0.0" \
+              --notes "Kararlı Akçera v2.0.0: tek kodlu kişisel kasa girişi, yeni logo & ikon seti, büyütülmüş versiyon rozeti, Yahoo Finance canlı kur motoru, Cloud Run + Vercel çift altyapı, mobil dar ekran düzeltmeleri ve otomatik derleme/paket kalite denetimi."
           fi
