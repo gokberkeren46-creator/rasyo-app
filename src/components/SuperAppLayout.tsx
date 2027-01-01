@@ -170,7 +170,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
               source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
               style={styles.brandWordmark}
               resizeMode="contain"
-              accessibilityLabel="Akçera"
+              accessibilityLabel="Hesap & Kitap"
             />
             <View
               style={[
@@ -379,7 +379,7 @@ export const SuperAppLayout: React.FC<SuperAppLayoutProps> = ({
             source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
             style={isNativePhone ? styles.mobileWordmarkNative : styles.mobileWordmark}
             resizeMode="contain"
-            accessibilityLabel="Akçera"
+            accessibilityLabel="Hesap & Kitap"
           />
           <Text numberOfLines={1} style={[styles.mobileBrandSub, { color: colors.textMuted }]}>
             {mobileBrandLabel}
@@ -788,16 +788,16 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   brandWordmark: {
-    width: 132,
-    height: 43,
+    width: 116,
+    height: 62,
   },
   mobileWordmark: {
-    width: 108,
-    height: 35,
+    width: 82,
+    height: 44,
   },
   mobileWordmarkNative: {
-    width: 86,
-    height: 28,
+    width: 70,
+    height: 37,
   },
   brandVersionBadge: {
     paddingHorizontal: 12,

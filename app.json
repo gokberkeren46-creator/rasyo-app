@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Akçera",
+    "name": "Hesap & Kitap",
     "slug": "finansal-tablo",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -20,14 +20,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.superapp.finans",
-      "buildNumber": "39",
+      "buildNumber": "40",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.superapp.finans",
-      "versionCode": 39,
+      "versionCode": 40,
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -40,8 +40,8 @@
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
-      "name": "Akçera",
-      "shortName": "Akçera",
+      "name": "Hesap & Kitap",
+      "shortName": "Hesap & Kitap",
       "themeColor": "#EDF2F7",
       "backgroundColor": "#EDF2F7"
     }

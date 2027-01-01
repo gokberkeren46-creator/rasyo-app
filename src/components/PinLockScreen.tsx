@@ -31,7 +31,7 @@ export const PinLockScreen: React.FC = () => {
       >
         <Image source={appAvatarSource} style={styles.avatar} />
 
-        <Text style={[styles.title, { color: colors.text }]}>Akçera Kilitli</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Hesap &amp; Kitap Kilitli</Text>
         <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           Devam etmek için kişisel PIN kodunu gir
         </Text>

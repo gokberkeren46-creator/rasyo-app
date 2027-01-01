@@ -95,7 +95,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/healthz') {
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify({ ok: true, app: 'Akçera', version: '2.0.0' }));
+      res.end(JSON.stringify({ ok: true, app: 'Hesap & Kitap', version: '3.0.0' }));
       return;
     }
 
@@ -135,7 +135,7 @@ const server = http.createServer(async (req, res) => {
 
     res.statusCode = 503;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.end('Akçera Web paketi (dist/) bulunamadı. Lütfen önce "npm run build:web" çalıştırın.');
+    res.end('Hesap & Kitap Web paketi (dist/) bulunamadı. Lütfen önce "npm run build:web" çalıştırın.');
   } catch (err) {
     if (!res.headersSent) {
       res.statusCode = 500;
@@ -151,5 +151,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Akçera Cloud Run server listening on http://${HOST}:${PORT}`);
+  console.log(`Hesap & Kitap Cloud Run server listening on http://${HOST}:${PORT}`);
 });

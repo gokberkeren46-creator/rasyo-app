@@ -24,7 +24,7 @@ const OWNER_EMAIL =
   process.env.EXPO_PUBLIC_OWNER_EMAIL?.trim() || 'gokberkoner46@gmail.com';
 
 /**
- * Minimal single-code personal vault login for Akçera.
+ * Minimal single-code personal vault login for Hesap & Kitap.
  * Authenticates the fixed personal Supabase account with the entered secret code —
  * zero onboarding clutter, zero guest bypass, and zero hardcoded credentials.
  */
@@ -114,7 +114,7 @@ export const WelcomeAuthScreen: React.FC = () => {
                 source={themeMode === 'dark' ? logoDarkSource : logoLightSource}
                 style={styles.brandWordmark}
                 resizeMode="contain"
-                accessibilityLabel="Akçera"
+                accessibilityLabel="Hesap & Kitap"
               />
               <View
                 style={[
@@ -267,8 +267,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   brandWordmark: {
-    width: 148,
-    height: 48,
+    width: 134,
+    height: 72,
   },
   versionBadge: {
     paddingHorizontal: 12,

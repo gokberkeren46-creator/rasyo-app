@@ -1009,7 +1009,7 @@ const CloudSettingsContent: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                 </Text>
                 <Text style={[styles.helperText, { color: colors.textMuted }]}>
                   Mevcut sürüm: {APP_VERSION_LABEL} • Yeni sürüm yayınlandığında tek tıkla GitHub
-                  üzerinden en son Akçera APK dosyasını indirip kurabilirsin.
+                  üzerinden en son Hesap &amp; Kitap APK dosyasını indirip kurabilirsin.
                 </Text>
 
                 <View style={styles.btnRow}>

@@ -29,7 +29,7 @@ const SuperAppShell: React.FC = () => {
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      document.title = 'Akçera';
+      document.title = 'Hesap & Kitap';
       document.documentElement.style.backgroundColor = colors.bg;
       document.body.style.backgroundColor = colors.bg;
       const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -59,7 +59,7 @@ const SuperAppShell: React.FC = () => {
         <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-          Akçera ve bulut yedeği hazırlanıyor...
+          Hesap & Kitap ve bulut yedeği hazırlanıyor...
         </Text>
       </View>
     );

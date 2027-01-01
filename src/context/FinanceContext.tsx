@@ -3012,7 +3012,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const exportJsonData = useCallback(() => {
     const payload: FullBackupPayloadV2 = {
       version: 2,
-      app: 'Akçera',
+      app: 'Hesap & Kitap',
       exportedAt: new Date().toISOString(),
       paymentItems: itemsRef.current,
       cards: cardsRef.current,
@@ -3052,7 +3052,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (!rawPayments && !rawCards && !rawIncomes && !rawPortfolio) {
           return {
             ok: false,
-            error: 'Geçerli bir Akçera yedek JSON formatı bulunamadı.',
+            error: 'Geçerli bir Hesap & Kitap yedek JSON formatı bulunamadı.',
           };
         }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'akcera-shell-v39';
+const CACHE_NAME = 'hesapkitap-shell-v40';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',

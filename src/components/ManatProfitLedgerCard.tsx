@@ -243,7 +243,7 @@ export const ManatProfitLedgerCard: React.FC = () => {
             Manat Satış ve Kâr Defteri
           </Text>
           <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-            Bağımsız kâr takibi — Akçera genel bakiyelerine yansımaz.
+            Bağımsız kâr takibi — Hesap &amp; Kitap genel bakiyelerine yansımaz.
             {syncBadge ? ` • ${syncBadge}` : ''}
           </Text>
         </View>

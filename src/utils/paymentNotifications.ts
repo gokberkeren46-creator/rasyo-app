@@ -403,7 +403,7 @@ export async function sendTestNotifications(
     if (!granted) {
       return {
         ok: false,
-        msg: 'Bildirim izni kapalı. Cihaz ayarlarından Akçera bildirimlerine izin verip tekrar deneyin.',
+        msg: 'Bildirim izni kapalı. Cihaz ayarlarından Hesap & Kitap bildirimlerine izin verip tekrar deneyin.',
       };
     }
 

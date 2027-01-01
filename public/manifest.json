@@ -1,6 +1,6 @@
 {
-  "name": "Akçera",
-  "short_name": "Akçera",
+  "name": "Hesap & Kitap",
+  "short_name": "Hesap & Kitap",
   "description": "Taksit, kart, gelir ve portföy yönetim uygulaması",
   "start_url": "/",
   "scope": "/",

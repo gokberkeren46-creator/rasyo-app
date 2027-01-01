@@ -56,16 +56,20 @@ const appJsonVersion = appJson.expo && appJson.expo.version;
 const pkgVersion = pkgJson.version;
 const appVersionMatch = appVersionTs.match(/APP_VERSION\s*=\s*'v\.([^']+)'/);
 const appVersionClean = appVersionMatch ? appVersionMatch[1] : null;
+const appVersionSemver =
+  appVersionClean && /^\d+\.\d+$/.test(appVersionClean)
+    ? `${appVersionClean}.0`
+    : appVersionClean;
 const serverVersionMatch = serverJs.match(/version:\s*'([^']+)'/);
 const serverVersion = serverVersionMatch ? serverVersionMatch[1] : null;
 
 if (
   appJsonVersion &&
   appJsonVersion === pkgVersion &&
-  appJsonVersion === appVersionClean &&
+  appJsonVersion === appVersionSemver &&
   appJsonVersion === serverVersion
 ) {
-  ok(`Sürüm tutarlılığı doğrulandı: v.${appJsonVersion}`);
+  ok(`Sürüm tutarlılığı doğrulandı: v.${appVersionClean} (semver ${appJsonVersion})`);
 } else {
   fail(
     `Sürüm uyuşmazlığı! app.json=${appJsonVersion}, package.json=${pkgVersion}, appVersion.ts=${appVersionClean}, server.js=${serverVersion}`
@@ -73,8 +77,8 @@ if (
 }
 
 // 2. App display name & brand leak check
-if (appJson.expo && appJson.expo.name === 'Akçera') {
-  ok('app.json expo.name === "Akçera"');
+if (appJson.expo && appJson.expo.name === 'Hesap & Kitap') {
+  ok('app.json expo.name === "Hesap & Kitap"');
 } else {
   fail(`app.json expo.name hatalı: "${appJson.expo && appJson.expo.name}"`);
 }
@@ -91,8 +95,8 @@ const brandFiles = [
 
 for (const rel of brandFiles) {
   const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-  if (/\bRasyo\b/.test(text)) {
-    fail(`Eski "Rasyo" marka kalıntısı tespit edildi: ${rel}`);
+  if (/\bRasyo\b|\bAkçera\b/.test(text)) {
+    fail(`Eski marka kalıntısı (Rasyo/Akçera) tespit edildi: ${rel}`);
   } else {
     ok(`Marka temizliği doğrulandı: ${rel}`);
   }
@@ -100,8 +104,8 @@ for (const rel of brandFiles) {
 
 // 3. Required PNG logo & icon asset integrity
 const requiredAssets = [
-  { file: 'assets/logo-light.png', width: 1079, height: 351 },
-  { file: 'assets/logo-dark.png', width: 1079, height: 351 },
+  { file: 'assets/logo-light.png', width: 1114, height: 596 },
+  { file: 'assets/logo-dark.png', width: 1114, height: 596 },
   { file: 'assets/icon.png', width: 1024, height: 1024 },
   { file: 'assets/splash-icon.png', width: 1024, height: 1024 },
   { file: 'assets/android-icon-foreground.png', width: 1024, height: 1024 },
