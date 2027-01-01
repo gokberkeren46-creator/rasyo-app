@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build Release Android APK (Hesap & Kitap v3.0)
+    name: Build Release Android APK (Hesap & Kitap v3.0.1)
     runs-on: ubuntu-latest
 
     steps:
@@ -79,24 +79,24 @@ jobs:
             exit 1
           fi
           unzip -l "$APK_PATH" | grep -q "AndroidManifest.xml"
-          cp "$APK_PATH" HesapKitap-v3.0.apk
-          ls -lh HesapKitap-v3.0.apk
+          cp "$APK_PATH" HesapKitap-v3.0.1.apk
+          ls -lh HesapKitap-v3.0.1.apk
 
       - name: APK Artifact Yükle
         uses: actions/upload-artifact@v4
         with:
-          name: HesapKitap-v3.0-android-apk
-          path: HesapKitap-v3.0.apk
+          name: HesapKitap-v3.0.1-android-apk
+          path: HesapKitap-v3.0.1.apk
           retention-days: 30
 
-      - name: GitHub Release (v3.0) Yayınla
+      - name: GitHub Release (v3.0.1) Yayınla
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v3.0 >/dev/null 2>&1; then
-            gh release upload v3.0 HesapKitap-v3.0.apk --clobber
+          if gh release view v3.0.1 >/dev/null 2>&1; then
+            gh release upload v3.0.1 HesapKitap-v3.0.1.apk --clobber
           else
-            gh release create v3.0 HesapKitap-v3.0.apk \
-              --title "Hesap & Kitap v3.0" \
-              --notes "Hesap & Kitap v3.0: yeni 2 satırlı marka kimliği, siyah kare ikon seti, tek kodlu kişisel kasa girişi ve otomatik paket kalite denetimi."
+            gh release create v3.0.1 HesapKitap-v3.0.1.apk \
+              --title "Hesap & Kitap v3.0.1" \
+              --notes "Hesap & Kitap v3.0.1: yeni 2 satırlı marka kimliği, siyah kare ikon seti, tek kodlu kişisel kasa girişi ve otomatik paket kalite denetimi."
           fi

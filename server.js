@@ -95,7 +95,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/healthz') {
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify({ ok: true, app: 'Hesap & Kitap', version: '3.0.0' }));
+      res.end(JSON.stringify({ ok: true, app: 'Hesap & Kitap', version: '3.0.1' }));
       return;
     }
 

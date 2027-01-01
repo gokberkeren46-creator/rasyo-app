@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hesapkitap-shell-v42';
+const CACHE_NAME = 'hesapkitap-shell-v43';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',
