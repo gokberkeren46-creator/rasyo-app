@@ -36,6 +36,12 @@ const SuperAppShell: React.FC = () => {
       if (themeMeta) {
         themeMeta.setAttribute('content', colors.bg);
       }
+      document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach((el) => {
+        if (el.getAttribute('href') !== '/icon-192.png?v=3') {
+          el.setAttribute('href', '/icon-192.png?v=3');
+          el.setAttribute('type', 'image/png');
+        }
+      });
     }
   }, [activeScreen, colors.bg]);
 
