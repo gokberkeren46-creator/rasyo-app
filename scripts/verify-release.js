@@ -54,7 +54,7 @@ const serverJs = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 
 const appJsonVersion = appJson.expo && appJson.expo.version;
 const pkgVersion = pkgJson.version;
-const appVersionMatch = appVersionTs.match(/APP_VERSION\s*=\s*'v\.([^']+)'/);
+const appVersionMatch = appVersionTs.match(/APP_VERSION\s*=\s*'v\.?([^']+)'/);
 const appVersionClean = appVersionMatch ? appVersionMatch[1] : null;
 const appVersionSemver =
   appVersionClean && /^\d+\.\d+$/.test(appVersionClean)
